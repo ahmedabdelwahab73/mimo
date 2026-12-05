@@ -3,11 +3,17 @@ import Container from "@/components/Container";
 import { Sparkles } from "lucide-react";
 import Whitelogo from '@/public/logowhite.png';
 import { getTranslations } from "next-intl/server";
+import type { Metadata } from "next";
+import { pageAlternates } from "@/utils/seo";
 
-export const metadata = {
-	title: "About | Photographer",
-	description: "Learn more about our photography services and passion.",
-};
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+	const { locale } = await params;
+	return {
+		title: "About | Photographer",
+		description: "Learn more about our photography services and passion.",
+		alternates: pageAlternates(locale, '/about'),
+	};
+}
 
 const AboutPage = async () => {
 	const t = await getTranslations('AboutPage');

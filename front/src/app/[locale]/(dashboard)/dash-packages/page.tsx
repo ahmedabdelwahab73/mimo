@@ -5,6 +5,7 @@ import PackageModal from './PackageModal';
 import Image from 'next/image'
 import { apiFetch } from '@/app/[locale]/lib/api'
 import { useConfirm } from '../componanets/ConfirmModalContext'
+import { regionName } from '@/utils/regions'
 
 interface Package {
 	_id: string;
@@ -20,6 +21,7 @@ interface Package {
 	images: string[];
 	'point-ar': string[];
 	'point-en': string[];
+	regions?: string[];
 	active: number;
 	mostseller: number;
 	rate: number | '';
@@ -48,6 +50,7 @@ const DashPackages = () => {
 		images: [],
 		'point-ar': [],
 		'point-en': [],
+		regions: [],
 		active: 1,
 		mostseller: 0,
 		rate: '',
@@ -159,6 +162,7 @@ const DashPackages = () => {
 				images: pkg.images || [],
 				'point-ar': pkg['point-ar'] || [],
 				'point-en': pkg['point-en'] || [],
+				regions: pkg.regions || [],
 				active: pkg.active !== undefined ? pkg.active : 1,
 				mostseller: pkg.mostseller !== undefined ? pkg.mostseller : 0,
 				rate: pkg.rate ?? '',
@@ -180,6 +184,7 @@ const DashPackages = () => {
 				images: [],
 				'point-ar': [],
 				'point-en': [],
+				regions: [],
 				active: 1,
 				mostseller: 0,
 				rate: '',
@@ -211,6 +216,7 @@ const DashPackages = () => {
 			bodyData.append('rate', formData.rate.toString());
 			bodyData.append('point-ar', JSON.stringify(formData['point-ar']));
 			bodyData.append('point-en', JSON.stringify(formData['point-en']));
+			bodyData.append('regions', JSON.stringify(formData.regions || []));
 
 			if (formData.default_image instanceof File) {
 				bodyData.append('default_image', formData.default_image);
@@ -285,6 +291,7 @@ const DashPackages = () => {
 									<th className="px-6 py-5 uppercase">Name (EN)</th>
 									<th className="px-6 py-5">المميزات (عربي)</th>
 									<th className="px-6 py-5 uppercase">Features (EN)</th>
+									<th className="px-6 py-5">المحافظات</th>
 									<th className="px-6 py-5 text-center">الترتيب</th>
 									<th className="px-6 py-5 text-center">العدد</th>
 									<th className="px-6 py-5 text-center">السعر</th>
@@ -337,6 +344,19 @@ const DashPackages = () => {
 													</span>
 												))}
 											</div>
+										</td>
+										<td className="px-6 py-5 min-w-[160px] max-w-[220px]">
+											{pkg.regions && pkg.regions.length > 0 ? (
+												<div className="flex flex-wrap gap-1.5 max-h-[100px] overflow-y-auto custom-scrollbar pr-1">
+													{pkg.regions.map((code) => (
+														<span key={code} className="inline-flex items-center bg-blue-500/10 text-blue-700 dark:text-blue-300 px-2 py-0.5 rounded-md text-[11.5px] font-bold border border-blue-500/20 whitespace-nowrap">
+															{regionName(code, 'ar') ?? code}
+														</span>
+													))}
+												</div>
+											) : (
+												<span className="text-xs font-bold text-muted-foreground whitespace-nowrap">كل المحافظات</span>
+											)}
 										</td>
 										<td className="px-6 py-5 text-center font-bold text-xs">
 											{pkg.sort}

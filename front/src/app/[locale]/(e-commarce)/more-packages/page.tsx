@@ -9,6 +9,8 @@ import { useParams } from 'next/navigation';
 import { ItemspackageType } from '@/app/types/e-commarce/package.types';
 import Link from 'next/link';
 import Loading from '@/components/Loading';
+import { useRegion } from '@/context/RegionContext';
+import RegionFilter from '@/components/RegionFilter';
 Riverside: 'Riverside'
 
 const MorePackages = () => {
@@ -16,6 +18,7 @@ const MorePackages = () => {
 	const t = useTranslations('HomePage');
 	const params = useParams();
 	const locale = params?.locale as string || 'ar';
+	const { code: region } = useRegion();
 	const [packages, setPackages] = useState<ItemspackageType[]>([]);
 	const [customPackageImages, setCustomPackageImages] = useState<string[]>([]);
 	const [loading, setLoading] = useState(true);
@@ -26,7 +29,7 @@ const MorePackages = () => {
 		const fetchPackages = async () => {
 			try {
 				setLoading(true);
-				const res = await apiFetch('/home/packages');
+				const res = await apiFetch(`/home/packages?region=${encodeURIComponent(region)}`);
 				if (res.ok) {
 					const data = await res.json();
 					const mappedData: ItemspackageType[] = data.map((item: any) => ({
@@ -65,7 +68,7 @@ const MorePackages = () => {
 		};
 
 		fetchPackages();
-	}, [locale]);
+	}, [locale, region]);
 	useEffect(() => {
 		if (packages.length === 0) return;
 
@@ -104,8 +107,11 @@ const MorePackages = () => {
 
 	return (
 		<Container className='pt-32 pb-16'>
-			<h2 className='text-center mb-16 text-3xl font-normal tracking-tight
+			<h2 className='text-center mb-8 text-3xl font-normal tracking-tight
 			 text-foreground uppercase'>{t('ourpackagess')}</h2>
+			<div className='mb-16'>
+				<RegionFilter />
+			</div>
 
 			{loading ? (
 				<Loading />

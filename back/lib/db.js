@@ -1,6 +1,13 @@
 const mongoose = require('mongoose');
+const dns = require('dns');
 
 const MONGODB_URI = process.env.MONGO_URI;
+
+// Local dev only: some Windows setups expose a DNS server (e.g. 127.0.0.1) to Node
+// that refuses SRV queries, breaking mongodb+srv:// with "querySrv ECONNREFUSED".
+if (process.env.NODE_ENV !== 'production' && !process.env.VERCEL) {
+	dns.setServers(['8.8.8.8', '1.1.1.1']);
+}
 
 // NOTE: Using the standard connection string (mongodb://) instead of +srv 
 // to avoid DNS/SRV resolution issues common in some network environments.

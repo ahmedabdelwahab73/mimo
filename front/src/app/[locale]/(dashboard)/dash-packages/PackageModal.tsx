@@ -1,6 +1,7 @@
 "use client"
 import React, { useState } from 'react'
-import { X, Plus, Trash2, CheckCircle2, ImageIcon, UploadCloud, Save } from 'lucide-react'
+import { X, Plus, Trash2, CheckCircle2, ImageIcon, UploadCloud, Save, MapPin } from 'lucide-react'
+import { REGIONS } from '@/utils/regions';
 import StatusToggle from '../componanets/StatusToggle';
 import { compressImage } from '@/utils/imageUtils';
 import ProgressBar from '../componanets/ProgressBar';
@@ -17,6 +18,17 @@ const PackageModal = ({ setModalOpen, editingPackage, formData, setFormData, han
 	const [isSubmitting, setIsSubmitting] = useState(false)
 	const [retryMessage, setRetryMessage] = useState('')
 	const [errors, setErrors] = useState<Record<string, string>>({})
+
+	const selectedRegions: string[] = formData.regions || []
+	const toggleRegion = (code: string) => {
+		setFormData((prev: any) => {
+			const current: string[] = prev.regions || []
+			return {
+				...prev,
+				regions: current.includes(code) ? current.filter((c) => c !== code) : [...current, code],
+			}
+		})
+	}
 
 	const validateForm = () => {
 		const newErrors: Record<string, string> = {}
@@ -344,6 +356,47 @@ const PackageModal = ({ setModalOpen, editingPackage, formData, setFormData, han
 									label="حالة الباقة"
 									description="سيتم عرض هذه الباقة على الموقع إذا كانت مفعلة"
 								/>
+							</div>
+						</div>
+
+						{/* Governorates Section */}
+						<div className="mt-8 pt-6 border-t border-border space-y-4">
+							<div className="flex items-center justify-between gap-4 flex-wrap">
+								<div>
+									<h4 className="font-bold text-lg flex items-center gap-2"><MapPin size={18} /> المحافظات</h4>
+									<p className="text-xs text-muted-foreground font-bold mt-1">
+										{selectedRegions.length === 0
+											? 'الباقة متاحة في كل المحافظات. اختر محافظات لقصر ظهورها عليها.'
+											: `الباقة تظهر فقط لزوار ${selectedRegions.length} محافظة.`}
+									</p>
+								</div>
+								{selectedRegions.length > 0 && (
+									<button
+										type="button"
+										onClick={() => setFormData({ ...formData, regions: [] })}
+										className="text-xs font-bold text-blue-600 hover:underline"
+									>
+										إتاحة لكل المحافظات
+									</button>
+								)}
+							</div>
+							<div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+								{REGIONS.map((r) => {
+									const checked = selectedRegions.includes(r.code);
+									return (
+										<button
+											key={r.code}
+											type="button"
+											aria-pressed={checked}
+											onClick={() => toggleRegion(r.code)}
+											className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-sm font-black transition-colors
+												${checked ? 'border-blue-600 bg-blue-600 text-white' : 'border-blue-500/30 bg-background hover:border-blue-500'}`}
+										>
+											<span className="truncate">{r.nameAr}</span>
+											{checked && <CheckCircle2 size={14} className="shrink-0" />}
+										</button>
+									);
+								})}
 							</div>
 						</div>
 

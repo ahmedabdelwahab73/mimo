@@ -67,13 +67,9 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 			description: description,
 			siteName: title,
 		},
-		alternates: {
-			canonical: `https://mimo-flame.vercel.app/${locale}`,
-			languages: {
-				'ar': 'https://mimo-flame.vercel.app/ar',
-				'en': 'https://mimo-flame.vercel.app/en',
-			},
-		},
+		// No site-wide `alternates` here: a canonical set in the root layout is inherited by
+		// every page and tells Google each page is a duplicate of the home page.
+		// Pages set their own via pageAlternates() (src/utils/seo.ts).
 	};
 }
 
@@ -112,15 +108,7 @@ export default async function LocaleLayout({
 							"@context": "https://schema.org",
 							"@type": "WebSite",
 							"name": locale === 'ar' ? "ميمو فوتوغرافى" : "Mimo photography",
-							"url": "https://mimo-flame.vercel.app/",
-							"potentialAction": {
-								"@type": "SearchAction",
-								"target": {
-									"@type": "EntryPoint",
-									"urlTemplate": "https://mimo-flame.vercel.app/search?q={search_term_string}"
-								},
-								"query-input": "required name=search_term_string"
-							}
+							"url": "https://mimo-flame.vercel.app/"
 						})
 					}}
 				/>

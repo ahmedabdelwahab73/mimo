@@ -1,13 +1,24 @@
 const express = require('express');
 const router = express.Router();
 const Package = require('../../models/Package');
+const { normalizeRegion } = require('../../lib/regions');
 
 // @route   GET /api/home/packages
 // @desc    Get active packages for home page
+// Query: ?region=<code>  → nationwide packages + packages of that governorate
+//        ?region=none    → nationwide packages only (visitor's governorate unknown)
+//        (no region)     → every active package (dashboard previews, sitemap)
 router.get('/', async (req, res) => {
 	try {
-		// Only fetch active packages (active: 1)
-		const packages = await Package.find({ active: 1 }).sort({ sort: 1, createdAt: -1 });
+		const query = { active: 1 };
+		const { region } = req.query;
+		if (region !== undefined && region !== '') {
+			const code = normalizeRegion(String(region));
+			// "regions.0 does not exist" matches both an empty array and a missing field (old documents)
+			const nationwide = { 'regions.0': { $exists: false } };
+			query.$or = code ? [nationwide, { regions: code }] : [nationwide];
+		}
+		const packages = await Package.find(query).sort({ sort: 1, createdAt: -1 });
 		res.json(packages);
 	} catch (err) {
 		res.status(500).json({ message: err.message });

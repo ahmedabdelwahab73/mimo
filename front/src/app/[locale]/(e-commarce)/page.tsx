@@ -4,11 +4,20 @@ import Testimonials from './componanets/Testimonials';
 import Partners from './componanets/Partners';
 import Container from '@/components/Container';
 import { getLocale, getTranslations } from 'next-intl/server';
+import { getVisitorRegion } from '@/utils/visitorRegion';
+import type { Metadata } from 'next';
+import { pageAlternates } from '@/utils/seo';
+
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+	const { locale } = await params;
+	return { alternates: pageAlternates(locale, '') };
+}
 
 const Mainpage = async () => {
 	const apiUrl = process.env.NEXT_PUBLIC_API_URL || '';
 	const locale = await getLocale();
 	const t = await getTranslations('HomePage');
+	const region = await getVisitorRegion();
 
 	// Fetch slider data from the backend API
 	let sliderData = [];
@@ -23,7 +32,8 @@ const Mainpage = async () => {
 				headers: { 'lang': locale },
 				next: { tags: ['sliders'] }
 			}),
-			fetch(`${apiUrl}/api/home/packages`, {
+			// region in the URL → the data cache keeps one entry per governorate
+			fetch(`${apiUrl}/api/home/packages?region=${encodeURIComponent(region.code)}`, {
 				headers: { 'lang': locale },
 				next: { tags: ['packages'] }
 			}),

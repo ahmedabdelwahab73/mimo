@@ -8,6 +8,8 @@ import { ItemspackageType } from '@/app/types/e-commarce/package.types';
 import { Loader2 } from 'lucide-react';
 import HeadingTitle from './HeadingTitle';
 import CustomPackageCard from './CustomPackageCard';
+import { useRegion } from '@/context/RegionContext';
+import RegionFilter from '@/components/RegionFilter';
 
 
 type IProps = {
@@ -25,17 +27,23 @@ type IProps = {
 const Packages = ({ title, viewmore, ViewDetails, DesignYourPackage, DesignYourPackageDesc, StartDesigning, apiUrl, initialPackages, initialCustomImages }: IProps) => {
 	const params = useParams();
 	const locale = params?.locale as string || 'ar';
+	const { code: region } = useRegion();
 	const [packages, setPackages] = useState<ItemspackageType[]>(initialPackages || []);
 	const [customPackageImages, setCustomPackageImages] = useState<string[]>(initialCustomImages || []);
 	const [activeCardId, setActiveCardId] = useState<string | null>(null);
 	const cardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+
+	// Server re-renders (e.g. governorate changed → router.refresh) send new initial data
+	useEffect(() => {
+		if (initialPackages) setPackages(initialPackages);
+	}, [initialPackages]);
 
 	useEffect(() => {
 		if (initialPackages) return;
 		const fetchPackages = async () => {
 			try {
 				const base_url = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
-				const res = await fetch(`${base_url}/api/home/packages`, {
+				const res = await fetch(`${base_url}/api/home/packages?region=${encodeURIComponent(region)}`, {
 					headers: { 'lang': locale }
 				});
 				if (res.ok) {
@@ -80,7 +88,7 @@ const Packages = ({ title, viewmore, ViewDetails, DesignYourPackage, DesignYourP
 			}
 		};
 		fetchPackages();
-	}, [locale, apiUrl, initialPackages]);
+	}, [locale, apiUrl, initialPackages, region]);
 
 	useEffect(() => {
 		if (packages.length === 0) return;
@@ -139,8 +147,6 @@ const Packages = ({ title, viewmore, ViewDetails, DesignYourPackage, DesignYourP
 
 	// Removed the early return for loading to rely on global loading.tsx
 
-	if (packages.length === 0) return null;
-
 	return (
 		<div className='py-16'>
 			<div className="flex flex-col items-center mb-16 max-ssmd:mb-10">
@@ -148,7 +154,15 @@ const Packages = ({ title, viewmore, ViewDetails, DesignYourPackage, DesignYourP
 					{title}
 					<span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-24 h-1 bg-gradient-primary rounded-full opacity-80"></span>
 				</HeadingTitle>
+				<div className="mt-8">
+					<RegionFilter />
+				</div>
 			</div>
+			{packages.length === 0 && (
+				<p className="text-center text-muted-foreground mb-10">
+					{locale === 'ar' ? 'لا توجد باكدجات متاحة في هذه المحافظة حاليًا' : 'No packages are available in this governorate yet'}
+				</p>
+			)}
 			<div className='grid gap-6 grid-cols-3 max-mxmd:grid-cols-2 max-ssmd:grid-cols-1 max-mxxmd:gap-3 relative'>
 				{packages.slice(0, 5).map((item, index) => (
 					<div

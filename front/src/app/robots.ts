@@ -1,14 +1,14 @@
 import { MetadataRoute } from 'next';
+import { SITE_URL } from '@/utils/seo';
 
 export default function robots(): MetadataRoute.Robots {
-  const baseUrl = 'https://mimo-flame.vercel.app';
-
   return {
     rules: {
       userAgent: '*',
       allow: '/',
-      disallow: '/private/',
+      // Admin login and dashboard pages: nothing to index there.
+      disallow: ['/ar/mimo', '/en/mimo', '/*/dash-'],
     },
-    sitemap: `${baseUrl}/sitemap.xml`,
+    sitemap: `${SITE_URL}/sitemap.xml`,
   };
 }

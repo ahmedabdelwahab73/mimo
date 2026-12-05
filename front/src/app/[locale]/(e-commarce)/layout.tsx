@@ -5,6 +5,8 @@ import Footer from "@/components/Footer/Footer";
 import ScrollDownIndicator from "@/components/ScrollDownIndicator";
 import { EcommerceProvider } from "@/context/EcommerceContext";
 import Aside from "@/components/e-commarce/aside";
+import { RegionProvider } from "@/context/RegionContext";
+import { getVisitorRegion } from "@/utils/visitorRegion";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
 	const resolvedParams = await params;
@@ -53,9 +55,13 @@ export default async function EcommerceLayout({
 	params
 }: Readonly<{ children: React.ReactNode, params: Promise<{ locale: string }> }>) {
 	const resolvedParams = await params;
-	const logoData = await fetchLogo(resolvedParams.locale);
+	const [logoData, region] = await Promise.all([
+		fetchLogo(resolvedParams.locale),
+		getVisitorRegion(),
+	]);
 
 	return (
+		<RegionProvider value={region}>
 		<EcommerceProvider>
 			<ScrollDownIndicator />
 			<Aside logoData={logoData} />
@@ -67,5 +73,6 @@ export default async function EcommerceLayout({
 				<Footer logoData={logoData} />
 			</main>
 		</EcommerceProvider>
+		</RegionProvider>
 	);
 }

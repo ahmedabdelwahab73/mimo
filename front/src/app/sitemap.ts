@@ -1,68 +1,61 @@
 import { MetadataRoute } from 'next';
+import { SITE_URL, packageSlug } from '@/utils/seo';
 
-const baseUrl = 'https://mimo-flame.vercel.app';
-const apiUrl = 'https://mimo-back.vercel.app';
-const locales = ['ar', 'en'];
+const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'https://mimo-back.vercel.app';
+const locales = ['ar', 'en'] as const;
 
 type Package = {
   _id: string;
   'name-ar': string;
   'name-en': string;
+  updatedAt?: string;
 };
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const staticRoutes = ['', '/about', '/booking/non', '/terms', '/privacy'];
+  // Only indexable, canonical pages. The bare root ("/") is left out: it redirects to /ar.
+  const staticRoutes = ['', '/about', '/more-packages', '/custom-package', '/terms', '/privacy'];
 
-  const sitemapEntries: MetadataRoute.Sitemap = [
-    {
-      url: `${baseUrl}/`, // Add root URL for Google Search Console to read the root directly
-      lastModified: new Date(),
-      changeFrequency: 'daily',
-      priority: 1.0,
-    }
-  ];
+  const sitemapEntries: MetadataRoute.Sitemap = [];
 
   // 1️⃣ Static routes for each locale
   for (const locale of locales) {
     for (const route of staticRoutes) {
-      // Skip adding empty '' twice for the root
-      const url = route === '' ? `${baseUrl}/${locale}` : `${baseUrl}/${locale}${route}`;
       sitemapEntries.push({
-        url,
+        url: `${SITE_URL}/${locale}${route}`,
         lastModified: new Date(),
         changeFrequency: route === '' ? 'daily' : 'monthly',
         priority: route === '' ? 1.0 : 0.8,
+        alternates: {
+          languages: { ar: `${SITE_URL}/ar${route}`, en: `${SITE_URL}/en${route}` },
+        },
       });
     }
   }
 
-  // 2️⃣ Dynamic packages
-  for (const locale of locales) {
-    try {
-      const res = await fetch(`${apiUrl}/api/home/packages`, {
-        headers: { 'lang': locale },
-        next: { revalidate: 3600 }
-      });
+  // 2️⃣ Dynamic packages — every active package, regardless of governorate
+  //    (no ?region → the API returns all), using the exact URLs the site links to.
+  try {
+    const res = await fetch(`${apiUrl}/api/home/packages`, {
+      headers: { 'lang': 'ar' },
+      next: { revalidate: 3600 }
+    });
 
-      if (res.ok) {
-        const packages: Package[] = await res.json();
-
+    if (res.ok) {
+      const packages: Package[] = await res.json();
+      for (const locale of locales) {
         for (const pkg of packages) {
           const name = locale === 'ar' ? pkg['name-ar'] : pkg['name-en'];
-          // Remove special characters, spaces to dash, lowercase
-          const slug = `${name.replace(/[^\w\s-]/g, '').replace(/\s+/g, '-').toLowerCase()}-${pkg._id}`;
-          
           sitemapEntries.push({
-            url: `${baseUrl}/${locale}/${slug}`,
-            lastModified: new Date(),
+            url: `${SITE_URL}/${locale}/${encodeURI(packageSlug(name, pkg._id))}`,
+            lastModified: pkg.updatedAt ? new Date(pkg.updatedAt) : new Date(),
             changeFrequency: 'weekly',
             priority: 0.6,
           });
         }
       }
-    } catch (error) {
-      console.error(`Failed to fetch packages for locale ${locale}:`, error);
     }
+  } catch (error) {
+    console.error('Failed to fetch packages for sitemap:', error);
   }
 
   return sitemapEntries;

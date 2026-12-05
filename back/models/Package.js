@@ -17,6 +17,8 @@ const PackageSchema = new mongoose.Schema({
 	'point-ar': [{ type: String }],
 	'point-en': [{ type: String }],
 	point: [{ type: String }],
+	// Governorate codes (ISO 3166-2:EG, see lib/regions.js). Empty = available everywhere.
+	regions: { type: [String], default: [], index: true },
 }, {
 	timestamps: true
 });

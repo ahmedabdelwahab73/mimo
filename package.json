@@ -1,0 +1,13 @@
+{
+  "name": "mimo",
+  "private": true,
+  "scripts": {
+    "dev": "concurrently -n db,back,front -c yellow,blue,green \"npm run db\" \"npm run dev --prefix back\" \"npm run dev --prefix front\"",
+    "db": "\"%USERPROFILE%\\mongodb-9\\MongoDB\\Server\\9.0\\bin\\mongod.exe\" --dbpath \"%USERPROFILE%\\mongodb-data\" --bind_ip 127.0.0.1 --port 27017 --quiet",
+    "seed": "npm run seed --prefix back",
+    "install:all": "npm install --prefix back && npm install --prefix front"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  }
+}

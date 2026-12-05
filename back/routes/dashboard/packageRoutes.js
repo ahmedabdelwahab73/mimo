@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const Package = require('../../models/Package');
+const { parseRegions } = require('../../lib/regions');
 const { createUploadMiddleware, destroyCloudinaryImage } = require('../../middleware/cloudinaryUpload');
 const fs = require('fs');
 
@@ -42,6 +43,12 @@ router.post('/', packageUpload, async (req, res) => {
 		const pointAr = req.body['point-ar'] ? JSON.parse(req.body['point-ar']) : [];
 		const pointEn = req.body['point-en'] ? JSON.parse(req.body['point-en']) : [];
 
+		let regions = [];
+		if (req.body.regions !== undefined) {
+			try { regions = parseRegions(req.body.regions); }
+			catch (e) { return res.status(400).json({ message: 'المحافظات المختارة غير صحيحة' }); }
+		}
+
 		let default_image = '';
 		let images = [];
 
@@ -76,7 +83,8 @@ router.post('/', packageUpload, async (req, res) => {
 			default_image,
 			images,
 			'point-ar': pointAr,
-			'point-en': pointEn
+			'point-en': pointEn,
+			regions
 		});
 
 		const savedPackage = await newPackage.save();
@@ -133,6 +141,11 @@ router.put('/:id', packageUpload, async (req, res) => {
 
 		if (req.body['point-ar']) pkg['point-ar'] = JSON.parse(req.body['point-ar']);
 		if (req.body['point-en']) pkg['point-en'] = JSON.parse(req.body['point-en']);
+
+		if (req.body.regions !== undefined) {
+			try { pkg.regions = parseRegions(req.body.regions); }
+			catch (e) { return res.status(400).json({ message: 'المحافظات المختارة غير صحيحة' }); }
+		}
 
 		// Handle deleted images
 		if (deletedImages) {

@@ -10,9 +10,18 @@ import Image from 'next/image';
 import HeadingTitle from '../../componanets/HeadingTitle';
 import PackageDetailsBooking from './componanent/PackageDetailsBooking';
 import { ItemspackageType, PackageDetailsType } from '@/app/types';
+import { getVisitorRegion } from '@/utils/visitorRegion';
+import type { Metadata } from 'next';
+import { SITE_URL } from '@/utils/seo';
 
 type Props = {
 	params: Promise<{ locale: string; slug: string }>;
+}
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+	const { locale, slug } = await params;
+	// Self-referencing canonical (the slug is language-specific, so no hreflang pair here)
+	return { alternates: { canonical: `${SITE_URL}/${locale}/${encodeURIComponent(decodeURIComponent(slug))}` } };
 }
 
 const Package = async ({ params }: Props) => {
@@ -74,8 +83,9 @@ const Package = async ({ params }: Props) => {
 			}
 		}
 
-		// 2. Fetch all packages for the slider
-		const allRes = await fetch(`${apiUrl}/api/home/packages`, {
+		// 2. Fetch the packages available in the visitor's governorate for the slider
+		const region = await getVisitorRegion();
+		const allRes = await fetch(`${apiUrl}/api/home/packages?region=${encodeURIComponent(region.code)}`, {
 			headers: { 'lang': locale },
 			cache: 'no-store'
 		});
