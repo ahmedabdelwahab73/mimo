@@ -65,7 +65,7 @@ const OtherImageSwiger = ({ images, isAr, title }: { images: string[], isAr: boo
 							src={img}
 							alt={`${title} ${i + 1}`}
 							fill
-							quality={100}
+							quality={80}
 							sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
 							className="object-cover transition-transform duration-500 group-hover:scale-110"
 						/>

@@ -127,7 +127,7 @@ const MorePackages = () => {
 								key={item.id}
 								item={item}
 								index={index}
-								priority={index < 5}
+								priority={index < 3}
 								ViewDetails={t('ViewDetails')} locale={locale}
 								isScrollActive={activeCardId === item.id}
 							/>

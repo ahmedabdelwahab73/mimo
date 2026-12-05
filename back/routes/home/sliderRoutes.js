@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const Slider = require('../../models/Slider');
+const { optimizeImage } = require('../../lib/imageUrl');
 
 // @route   GET /api/home/sliders
 router.get('/', async (req, res) => {
@@ -13,7 +14,8 @@ router.get('/', async (req, res) => {
 			_id: slider._id,
 			'title-ar': slider['title-ar'],
 			'title-en': slider['title-en'],
-			image: slider.image,
+			// public view gets the resized Cloudinary URL; ?all=true (management) keeps the original
+			image: all === 'true' ? slider.image : optimizeImage(slider.image),
 			link: slider.link,
 			sort: slider.sort,
 			active: slider.active

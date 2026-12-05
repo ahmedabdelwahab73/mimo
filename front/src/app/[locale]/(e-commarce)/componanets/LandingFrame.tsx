@@ -18,7 +18,7 @@ const LandingFrame = ({ slideImage, priority = false, apiUrl }: IProps) => {
 				fill
 				priority={priority}
 				{...(priority ? { fetchPriority: "high" } : {})}
-				quality={100}
+				quality={80}
 				sizes="(max-width: 768px) 100vw, (max-width: 1200px) 100vw, 100vw"
 				className="object-cover object-center"
 			/>

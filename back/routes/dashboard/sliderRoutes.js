@@ -61,6 +61,28 @@ router.post('/', upload.single('image'), async (req, res) => {
 	}
 });
 
+// @route   PUT /api/dashboard/sliders/reorder
+// @desc    Save a new order (drag & drop): body { ids: [id, …] } in display order → sort 1…n
+// (declared before "/:id" so "reorder" isn't taken for an id)
+router.put('/reorder', async (req, res) => {
+	try {
+		const { ids } = req.body || {};
+		if (!Array.isArray(ids) || ids.length === 0 || ids.some((id) => typeof id !== 'string' || !/^[0-9a-fA-F]{24}$/.test(id))) {
+			return res.status(400).json({ message: 'ترتيب غير صحيح' });
+		}
+		if (new Set(ids).size !== ids.length) return res.status(400).json({ message: 'ترتيب غير صحيح' });
+		const total = await Slider.countDocuments();
+		const found = await Slider.countDocuments({ _id: { $in: ids } });
+		if (found !== ids.length || found !== total) {
+			return res.status(400).json({ message: 'قائمة السلايدر تغيّرت، حدّث الصفحة وحاول مرة أخرى' });
+		}
+		await Slider.bulkWrite(ids.map((id, i) => ({ updateOne: { filter: { _id: id }, update: { $set: { sort: i + 1 } } } })));
+		res.json(await Slider.find().sort({ sort: 1 }));
+	} catch (err) {
+		res.status(500).json({ message: err.message });
+	}
+});
+
 // @route   PUT /api/dashboard/sliders/:id
 // @desc    Full update slider
 router.put('/:id', upload.single('image'), async (req, res) => {

@@ -53,4 +53,27 @@ function parseRegions(input) {
 	return [...new Set(codes)];
 }
 
-module.exports = { REGIONS, REGION_CODES, normalizeRegion, parseRegions };
+/**
+ * Parses per-governorate expenses (object or JSON string, e.g. {"GH": 150}) into
+ * { CODE: amount } keeping only amounts > 0. Empty values count as 0. Throws on invalid input.
+ */
+function parseRegionExpenses(input) {
+	let obj = input;
+	if (typeof input === 'string') {
+		if (input.trim() === '') return {};
+		try { obj = JSON.parse(input); } catch { throw new Error('regionExpenses must be a JSON object'); }
+	}
+	if (obj === null || typeof obj !== 'object' || Array.isArray(obj)) throw new Error('regionExpenses must be an object');
+	const out = {};
+	for (const [key, raw] of Object.entries(obj)) {
+		const code = normalizeRegion(key);
+		if (!code) throw new Error('regionExpenses contains an unknown governorate code');
+		if (raw === null || raw === undefined || String(raw).trim() === '') continue;
+		const n = Number(raw);
+		if (!Number.isFinite(n) || n < 0) throw new Error('regionExpenses amounts must be numbers ≥ 0');
+		if (n > 0) out[code] = n;
+	}
+	return out;
+}
+
+module.exports = { REGIONS, REGION_CODES, normalizeRegion, parseRegions, parseRegionExpenses };

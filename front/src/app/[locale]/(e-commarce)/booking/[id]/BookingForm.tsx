@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import { useForm } from "react-hook-form";
+import { useRegion } from "@/context/RegionContext";
 import {
 	User,
 	Calendar,
@@ -41,6 +42,7 @@ interface PackageData {
 const BookingForm: React.FC<BookingFormProps> = ({ packageId: initialPackageId }) => {
 	const t = useTranslations();
 	const locale = useLocale();
+	const { code: region } = useRegion();
 	const { register, handleSubmit, setValue, watch, formState: { errors } } = useForm<FormData>({
 		defaultValues: {
 			packageId: initialPackageId === "custom-package" ? "" : initialPackageId
@@ -62,7 +64,7 @@ const BookingForm: React.FC<BookingFormProps> = ({ packageId: initialPackageId }
 		const fetchPackages = async () => {
 			try {
 				const base_url = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
-				const res = await fetch(`${base_url}/api/home/packages`, {
+				const res = await fetch(`${base_url}/api/home/packages?priceRegion=${encodeURIComponent(region)}`, {
 					headers: {
 						'lang': locale,
 					}
@@ -93,7 +95,7 @@ const BookingForm: React.FC<BookingFormProps> = ({ packageId: initialPackageId }
 			}
 		};
 		fetchPackages();
-	}, [locale, initialPackageId]);
+	}, [locale, initialPackageId, region]);
 
 	const onSubmit = (data: FormData) => {
 		const whatsappNumber = "201055855779"; // Replace with actual number or fetch from config

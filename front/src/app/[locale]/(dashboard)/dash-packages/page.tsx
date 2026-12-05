@@ -5,7 +5,7 @@ import PackageModal from './PackageModal';
 import Image from 'next/image'
 import { apiFetch } from '@/app/[locale]/lib/api'
 import { useConfirm } from '../componanets/ConfirmModalContext'
-import { regionName } from '@/utils/regions'
+import { REGIONS, regionName } from '@/utils/regions'
 
 interface Package {
 	_id: string;
@@ -16,6 +16,7 @@ interface Package {
 	number: string;
 	price: number;
 	offer: number;
+	regionExpenses?: Record<string, number>;
 	sort: number;
 	default_image: any;
 	images: string[];
@@ -37,7 +38,7 @@ const DashPackages = () => {
 	const [modalOpen, setModalOpen] = useState(false)
 	const [editingPackage, setEditingPackage] = useState<Package | null>(null)
 	const [deletingId, setDeletingId] = useState<string | null>(null)
-	const [formData, setFormData] = useState<Omit<Package, '_id' | 'price' | 'offer' | 'sort'> & { price: number | '', offer: number | '', sort: number | '' }>({
+	const [formData, setFormData] = useState<Omit<Package, '_id' | 'price' | 'offer' | 'regionExpenses' | 'sort'> & { price: number | '', offer: number | '', regionExpenses: Record<string, number | string>, sort: number | '' }>({
 		'name-ar': '',
 		'name-en': '',
 		'subname-ar': '',
@@ -45,6 +46,7 @@ const DashPackages = () => {
 		number: '',
 		price: '',
 		offer: '',
+		regionExpenses: {},
 		sort: '',
 		default_image: '',
 		images: [],
@@ -157,6 +159,7 @@ const DashPackages = () => {
 				number: pkg.number?.toString() || '',
 				price: pkg.price ?? '',
 				offer: pkg.offer ?? '',
+				regionExpenses: { ...(pkg.regionExpenses || {}) },
 				sort: pkg.sort ?? '',
 				default_image: pkg.default_image || '',
 				images: pkg.images || [],
@@ -179,6 +182,7 @@ const DashPackages = () => {
 				number: '',
 				price: '',
 				offer: '',
+				regionExpenses: {},
 				sort: '',
 				default_image: '',
 				images: [],
@@ -210,6 +214,13 @@ const DashPackages = () => {
 			bodyData.append('number', formData.number);
 			bodyData.append('price', formData.price.toString());
 			bodyData.append('offer', (formData.offer || 0).toString());
+			// Only the governorates the package is shown in (all when none selected); empty/0 = no fee
+			const shownIn = formData.regions && formData.regions.length > 0 ? formData.regions : null;
+			bodyData.append('regionExpenses', JSON.stringify(Object.fromEntries(
+				Object.entries(formData.regionExpenses || {})
+					.filter(([code, v]) => (!shownIn || shownIn.includes(code)) && Number(v) > 0)
+					.map(([code, v]) => [code, Number(v)])
+			)));
 			bodyData.append('sort', formData.sort.toString());
 			bodyData.append('active', formData.active.toString());
 			bodyData.append('mostseller', formData.mostseller.toString());
@@ -346,7 +357,7 @@ const DashPackages = () => {
 											</div>
 										</td>
 										<td className="px-6 py-5 min-w-[160px] max-w-[220px]">
-											{pkg.regions && pkg.regions.length > 0 ? (
+											{pkg.regions && pkg.regions.length > 0 && pkg.regions.length < REGIONS.length ? (
 												<div className="flex flex-wrap gap-1.5 max-h-[100px] overflow-y-auto custom-scrollbar pr-1">
 													{pkg.regions.map((code) => (
 														<span key={code} className="inline-flex items-center bg-blue-500/10 text-blue-700 dark:text-blue-300 px-2 py-0.5 rounded-md text-[11.5px] font-bold border border-blue-500/20 whitespace-nowrap">
@@ -368,6 +379,11 @@ const DashPackages = () => {
 											<div className="flex flex-col items-center">
 												<span className="text-sm font-black">{pkg.price} <span className="text-[10px] font-normal uppercase">EGP</span></span>
 												{pkg.offer > 0 && <span className="text-[10px] text-orange-500 font-bold">-{pkg.offer} Offer</span>}
+												{Object.keys(pkg.regionExpenses || {}).length > 0 && (
+													<span className="text-[10px] text-emerald-600 font-bold" title={Object.entries(pkg.regionExpenses || {}).map(([c, v]) => `${regionName(c, 'ar')}: ${v}`).join(' • ')}>
+														+ مصروفات {Object.keys(pkg.regionExpenses || {}).length} محافظة
+													</span>
+												)}
 											</div>
 										</td>
 										<td className="px-6 py-5 text-center font-bold text-xs text-amber-500">

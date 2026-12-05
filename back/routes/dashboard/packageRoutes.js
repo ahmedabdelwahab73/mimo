@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const Package = require('../../models/Package');
-const { parseRegions } = require('../../lib/regions');
+const { parseRegions, parseRegionExpenses } = require('../../lib/regions');
 const { createUploadMiddleware, destroyCloudinaryImage } = require('../../middleware/cloudinaryUpload');
 const fs = require('fs');
 
@@ -43,6 +43,12 @@ router.post('/', packageUpload, async (req, res) => {
 		const pointAr = req.body['point-ar'] ? JSON.parse(req.body['point-ar']) : [];
 		const pointEn = req.body['point-en'] ? JSON.parse(req.body['point-en']) : [];
 
+		let regionExpenses = {};
+		if (req.body.regionExpenses !== undefined) {
+			try { regionExpenses = parseRegionExpenses(req.body.regionExpenses); }
+			catch (e) { return res.status(400).json({ message: 'مصروفات المحافظات يجب أن تكون أرقامًا موجبة' }); }
+		}
+
 		let regions = [];
 		if (req.body.regions !== undefined) {
 			try { regions = parseRegions(req.body.regions); }
@@ -76,6 +82,7 @@ router.post('/', packageUpload, async (req, res) => {
 			number,
 			price: parseFloat(price) || 0,
 			offer: parseFloat(offer) || 0,
+			regionExpenses,
 			sort: parseInt(sort) || 0,
 			active: active !== undefined ? parseInt(active) : 1,
 			mostseller: mostseller !== undefined ? parseInt(mostseller) : 0,
@@ -125,6 +132,11 @@ router.put('/:id', packageUpload, async (req, res) => {
 		if (number !== undefined) pkg.number = number;
 		if (price !== undefined) pkg.price = parseFloat(price);
 		if (offer !== undefined) pkg.offer = parseFloat(offer);
+		if (req.body.regionExpenses !== undefined) {
+			try { pkg.regionExpenses = parseRegionExpenses(req.body.regionExpenses); }
+			catch (e) { return res.status(400).json({ message: 'مصروفات المحافظات يجب أن تكون أرقامًا موجبة' }); }
+			pkg.set('expenses', undefined, { strict: false }); // drop the legacy single value
+		}
 		if (sort !== undefined) {
 			const parsedSort = parseInt(sort);
 			if (parsedSort !== pkg.sort && parsedSort !== 0) {

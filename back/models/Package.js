@@ -9,6 +9,9 @@ const PackageSchema = new mongoose.Schema({
 	sort: { type: Number, default: 0 },
 	price: { type: Number, required: true },
 	offer: { type: Number, default: 0 },
+	// Optional extra fees per governorate code ({ GH: 150, C: 200 }); missing/0 = no fees there.
+	// Never shown on their own to visitors: the public API adds the visitor's governorate fee to `price`.
+	regionExpenses: { type: Map, of: { type: Number, min: 0 }, default: {} },
 	active: { type: Number, default: 1 },
 	mostseller: { type: Number, default: 0 },
 	rate: { type: Number, default: 0 },

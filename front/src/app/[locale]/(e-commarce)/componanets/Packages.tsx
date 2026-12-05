@@ -174,7 +174,7 @@ const Packages = ({ title, viewmore, ViewDetails, DesignYourPackage, DesignYourP
 							item={item}
 							index={index}
 							ViewDetails={ViewDetails}
-							priority={index < 3}
+							priority={false}
 							locale={locale}
 							isScrollActive={activeCardId === item.id}
 						/>

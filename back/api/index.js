@@ -86,6 +86,7 @@ app.use('/api/regions', require('../routes/regionRoutes'));
 // PROTECTED ROUTES
 // =============================================
 app.use('/api/dashboard', authMiddleware);
+app.use('/api/dashboard/stats', require('../routes/dashboard/statsRoutes'));
 app.use('/api/dashboard/sliders', require('../routes/dashboard/sliderRoutes'));
 app.use('/api/dashboard/comments', require('../routes/dashboard/commentRoutes'));
 app.use('/api/dashboard/partners', require('../routes/dashboard/partnerRoutes'));

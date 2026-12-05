@@ -45,6 +45,9 @@ const Package = async ({ params }: Props) => {
 	const host = reqHeaders.get('host') || 'localhost:3000';
 	const hostname = host.split(':')[0]; // e.g. '192.168.1.3' or 'localhost'
 
+	// Visitor's governorate: filters the other packages and adds its expenses to the prices
+	const region = await getVisitorRegion();
+
 	try {
 		// 1. Fetch current package details
 		if (idStr) {
@@ -54,7 +57,7 @@ const Package = async ({ params }: Props) => {
 					'Content-Type': 'application/json',
 					'lang': locale,
 				},
-				body: JSON.stringify({ packageId: idStr }),
+				body: JSON.stringify({ packageId: idStr, region: region.code }),
 				cache: 'no-store'
 			});
 
@@ -84,7 +87,6 @@ const Package = async ({ params }: Props) => {
 		}
 
 		// 2. Fetch the packages available in the visitor's governorate for the slider
-		const region = await getVisitorRegion();
 		const allRes = await fetch(`${apiUrl}/api/home/packages?region=${encodeURIComponent(region.code)}`, {
 			headers: { 'lang': locale },
 			cache: 'no-store'
@@ -146,7 +148,7 @@ const Package = async ({ params }: Props) => {
 							alt={packageItem.title}
 							fill
 							sizes="100vw"
-							quality={100}
+							quality={80}
 							className="object-cover"
 							priority
 						/>
@@ -167,7 +169,7 @@ const Package = async ({ params }: Props) => {
 									alt={`${packageItem.title}`}
 									fill
 									sizes="(max-width: 768px) 300px, 400px"
-									quality={100}
+									quality={80}
 									className="object-cover transition-transform duration-500 group-hover:scale-110"
 								/>
 								<div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />

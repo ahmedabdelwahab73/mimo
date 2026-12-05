@@ -1,3 +1,4 @@
+const { optimizeImages } = require('../lib/imageUrl');
 const CustomPackageImage = require('../models/CustomPackageImage');
 const { destroyCloudinaryImage } = require('../middleware/cloudinaryUpload');
 const path = require('path');
@@ -136,7 +137,11 @@ exports.showDashboard = async (req, res) => {
 exports.showHome = async (req, res) => {
 	try {
 		const groups = await CustomPackageImage.find({ active: true }).sort({ createdAt: -1 });
-		res.json(groups);
+		res.json(groups.map((g) => {
+			const obj = g.toObject();
+			obj.images = optimizeImages(obj.images);
+			return obj;
+		}));
 	} catch (error) {
 		console.error('Error fetching custom package images (home):', error);
 		res.status(500).json({ message: 'حدث خطأ أثناء جلب الصور', error: error.message });

@@ -1,6 +1,6 @@
 "use client"
-import React, { useState, useEffect } from 'react'
-import { Plus, Edit2, Trash2, ImageIcon, Loader2, ExternalLink } from 'lucide-react'
+import React, { useState, useEffect, useRef } from 'react'
+import { Plus, Edit2, Trash2, Loader2, GripVertical, ImageIcon } from 'lucide-react'
 import SliderModal from './SliderModal';
 import DashboardHeading from '../componanets/DashboardHeading';
 import FeedbackModal from '../componanets/FeedbackModal';
@@ -40,6 +40,81 @@ const SliderManagement = () => {
 		type: 'success' as 'success' | 'error',
 		message: ''
 	});
+
+	// Drag & drop ordering: the row is grabbed by its image, moves live while hovering other rows,
+	// and the new order is saved on drop (reverted if the drag is cancelled or the save fails).
+	const [dragId, setDragId] = useState<string | null>(null)
+	const [savingOrder, setSavingOrder] = useState(false)
+	const orderBeforeDrag = useRef<Slider[] | null>(null)
+	const dropped = useRef(false)
+
+	const handleDragStart = (e: React.DragEvent<HTMLDivElement>, id: string) => {
+		orderBeforeDrag.current = sliders
+		dropped.current = false
+		setDragId(id)
+		e.dataTransfer.effectAllowed = 'move'
+		e.dataTransfer.setData('text/plain', id)
+		const row = e.currentTarget.closest('tr')
+		if (row) {
+			const rect = row.getBoundingClientRect()
+			e.dataTransfer.setDragImage(row, e.clientX - rect.left, e.clientY - rect.top)
+		}
+	}
+
+	const handleDragOver = (e: React.DragEvent<HTMLTableRowElement>, overId: string) => {
+		if (!dragId) return
+		e.preventDefault()
+		e.dataTransfer.dropEffect = 'move'
+		if (overId === dragId) return
+		setSliders((list) => {
+			const from = list.findIndex((s) => s._id === dragId)
+			const to = list.findIndex((s) => s._id === overId)
+			if (from < 0 || to < 0) return list
+			const next = [...list]
+			const [moved] = next.splice(from, 1)
+			next.splice(to, 0, moved)
+			return next
+		})
+	}
+
+	const handleDrop = async (e: React.DragEvent<HTMLTableRowElement>) => {
+		if (!dragId) return
+		e.preventDefault()
+		dropped.current = true
+		const before = orderBeforeDrag.current
+		setDragId(null)
+		if (!before || before.map((s) => s._id).join() === sliders.map((s) => s._id).join()) return
+
+		setSavingOrder(true)
+		try {
+			const res = await apiFetch('/dashboard/sliders/reorder', {
+				method: 'PUT',
+				body: JSON.stringify({ ids: sliders.map((s) => s._id) })
+			})
+			if (!res.ok) {
+				const errorData = await res.json().catch(() => ({}));
+				throw new Error(errorData.message || 'فشل حفظ الترتيب');
+			}
+			setSliders(await res.json())
+			try {
+				const secret = 'mimo_secret_2026';
+				await fetch(`/api/revalidate?tag=sliders&secret=${secret}`);
+			} catch (e) {
+				console.error('Revalidation failed', e);
+			}
+		} catch (error: any) {
+			setSliders(before)
+			setFeedbackModal({ isOpen: true, type: 'error', message: error.message || 'حدث خطأ أثناء حفظ الترتيب' });
+		} finally {
+			setSavingOrder(false)
+		}
+	}
+
+	const handleDragEnd = () => {
+		// Dropped outside the table or cancelled with Esc → put everything back
+		if (!dropped.current && orderBeforeDrag.current) setSliders(orderBeforeDrag.current)
+		setDragId(null)
+	}
 
 	const fetchSliders = async () => {
 		try {
@@ -217,6 +292,12 @@ const SliderManagement = () => {
 				</div>
 			) : (
 				<div className="bg-card/40 backdrop-blur-xl border border-border rounded-3xl overflow-hidden shadow-xl w-full max-w-full">
+					{sliders.length > 1 && (
+						<div className="flex items-center justify-between gap-3 px-6 py-3 border-b border-border/60 text-xs font-bold text-muted-foreground">
+							<span className="flex items-center gap-1.5"><GripVertical size={14} /> اسحب الصورة لتغيير ترتيب السلايدر</span>
+							{savingOrder && <span className="flex items-center gap-1.5 text-primary"><Loader2 size={14} className="animate-spin" /> جاري حفظ الترتيب…</span>}
+						</div>
+					)}
 					<div className="overflow-auto w-full max-h-[calc(100vh-220px)]">
 						<table className="w-full text-right bg-transparent relative">
 							<thead className="sticky top-0 z-20 bg-card shadow-sm">
@@ -229,16 +310,31 @@ const SliderManagement = () => {
 							</thead>
 							<tbody className="divide-y divide-border/40">
 								{sliders.length > 0 ? sliders?.map((slider) => (
-									<tr key={slider._id} className="hover:bg-primary/5 transition-colors group">
+									<tr
+										key={slider._id}
+										onDragOver={(e) => handleDragOver(e, slider._id)}
+										onDrop={handleDrop}
+										className={`transition-colors group ${dragId === slider._id
+											? 'bg-primary/10 opacity-50 outline-2 outline-dashed outline-primary/40 -outline-offset-2'
+											: 'hover:bg-primary/5'}`}
+									>
 										<td className="px-6 py-5">
-											<div className="relative w-24 h-14 rounded-xl overflow-hidden border border-border shadow-sm group-hover:scale-105 transition-transform duration-300">
+											<div
+												draggable={!savingOrder}
+												onDragStart={(e) => handleDragStart(e, slider._id)}
+												onDragEnd={handleDragEnd}
+												title="اسحب لتغيير الترتيب"
+												className={`relative w-24 h-14 rounded-xl overflow-hidden border border-border shadow-sm transition-transform duration-300 select-none
+													${savingOrder ? 'cursor-wait' : 'cursor-grab active:cursor-grabbing'} ${dragId ? '' : 'group-hover:scale-105'}`}
+											>
 												<img
 													src={slider.image?.startsWith('/uploads') ? `http://localhost:5000${slider.image}` : slider.image}
 													alt=""
-													className="w-full h-full object-cover"
+													draggable={false}
+													className="w-full h-full object-cover pointer-events-none"
 												/>
-												<div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-													<ImageIcon className="text-white w-5 h-5" />
+												<div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+													<GripVertical className="text-white w-5 h-5" />
 												</div>
 											</div>
 										</td>

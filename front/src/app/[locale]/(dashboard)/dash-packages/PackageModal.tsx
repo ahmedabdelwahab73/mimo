@@ -1,6 +1,6 @@
 "use client"
 import React, { useState } from 'react'
-import { X, Plus, Trash2, CheckCircle2, ImageIcon, UploadCloud, Save, MapPin } from 'lucide-react'
+import { X, Plus, Trash2, CheckCircle2, ImageIcon, UploadCloud, Save, MapPin, Wallet } from 'lucide-react'
 import { REGIONS } from '@/utils/regions';
 import StatusToggle from '../componanets/StatusToggle';
 import { compressImage } from '@/utils/imageUtils';
@@ -30,6 +30,21 @@ const PackageModal = ({ setModalOpen, editingPackage, formData, setFormData, han
 		})
 	}
 
+	// Expenses are entered for the governorates the package is shown in (all of them when none is selected)
+	const expenseRegions = selectedRegions.length === 0 ? REGIONS : REGIONS.filter((r) => selectedRegions.includes(r.code))
+	const [bulkExpense, setBulkExpense] = useState('')
+	const setExpense = (code: string, value: string) => {
+		if (errors.regionExpenses) setErrors((prev) => ({ ...prev, regionExpenses: '' }))
+		setFormData((prev: any) => ({ ...prev, regionExpenses: { ...(prev.regionExpenses || {}), [code]: value } }))
+	}
+	const applyBulkExpense = () => {
+		if (errors.regionExpenses) setErrors((prev) => ({ ...prev, regionExpenses: '' }))
+		setFormData((prev: any) => ({
+			...prev,
+			regionExpenses: { ...(prev.regionExpenses || {}), ...Object.fromEntries(expenseRegions.map((r) => [r.code, bulkExpense])) },
+		}))
+	}
+
 	const validateForm = () => {
 		const newErrors: Record<string, string> = {}
 		if (!formData['name-ar'] || formData['name-ar'].trim() === '') newErrors['name-ar'] = 'هذا الحقل مطلوب'
@@ -54,6 +69,12 @@ const PackageModal = ({ setModalOpen, editingPackage, formData, setFormData, han
 		if (offerStr !== '' && (isNaN(Number(offerStr)) || Number(offerStr) < 0)) {
 			newErrors.offer = 'يجب أن يكون رقماً صحيحاً';
 		}
+
+		const badExpense = Object.values(formData.regionExpenses || {}).some((v) => {
+			const str = String(v ?? '').trim();
+			return str !== '' && (isNaN(Number(str)) || Number(str) < 0);
+		});
+		if (badExpense) newErrors.regionExpenses = 'يجب أن تكون المصروفات أرقاماً موجبة';
 
 		const rateStr = String(formData.rate ?? '').trim();
 		if (rateStr !== '' && (isNaN(Number(rateStr)) || !Number.isInteger(Number(rateStr)) || Number(rateStr) < 0 || Number(rateStr) > 5)) {
@@ -367,18 +388,31 @@ const PackageModal = ({ setModalOpen, editingPackage, formData, setFormData, han
 									<p className="text-xs text-muted-foreground font-bold mt-1">
 										{selectedRegions.length === 0
 											? 'الباقة متاحة في كل المحافظات. اختر محافظات لقصر ظهورها عليها.'
-											: `الباقة تظهر فقط لزوار ${selectedRegions.length} محافظة.`}
+											: selectedRegions.length === REGIONS.length
+												? 'الباقة متاحة في كل المحافظات.'
+												: `الباقة تظهر فقط لزوار ${selectedRegions.length} محافظة.`}
 									</p>
 								</div>
-								{selectedRegions.length > 0 && (
-									<button
-										type="button"
-										onClick={() => setFormData({ ...formData, regions: [] })}
-										className="text-xs font-bold text-blue-600 hover:underline"
-									>
-										إتاحة لكل المحافظات
-									</button>
-								)}
+								<div className="flex items-center gap-2">
+									{selectedRegions.length < REGIONS.length && (
+										<button
+											type="button"
+											onClick={() => setFormData({ ...formData, regions: REGIONS.map((r) => r.code) })}
+											className="rounded-lg border border-blue-600 px-3 py-1.5 text-xs font-bold text-blue-600 transition-colors hover:bg-blue-600 hover:text-white"
+										>
+											تحديد الكل
+										</button>
+									)}
+									{selectedRegions.length > 0 && (
+										<button
+											type="button"
+											onClick={() => setFormData({ ...formData, regions: [] })}
+											className="rounded-lg border border-border px-3 py-1.5 text-xs font-bold text-muted-foreground transition-colors hover:border-red-500 hover:text-red-500"
+										>
+											إلغاء التحديد
+										</button>
+									)}
+								</div>
 							</div>
 							<div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
 								{REGIONS.map((r) => {
@@ -398,6 +432,64 @@ const PackageModal = ({ setModalOpen, editingPackage, formData, setFormData, han
 									);
 								})}
 							</div>
+						</div>
+
+						{/* Per-governorate expenses */}
+						<div className="mt-8 pt-6 border-t border-border space-y-4">
+							<div className="flex items-start justify-between gap-4 flex-wrap">
+								<div>
+									<h4 className="font-bold text-lg flex items-center gap-2">
+										<Wallet size={18} /> مصروفات المحافظات <span className="text-xs font-bold opacity-60">(اختياري)</span>
+									</h4>
+									<p className="text-xs text-muted-foreground font-bold mt-1">
+										لا تظهر للزائر، وتُضاف على سعر الباقة لزوار المحافظة فقط. اتركها فارغة أو 0 = بدون مصروفات.
+									</p>
+								</div>
+								<div className="flex items-center gap-2">
+									<input
+										type="text"
+										inputMode="decimal"
+										value={bulkExpense}
+										onChange={(e) => setBulkExpense(e.target.value)}
+										placeholder="قيمة للكل"
+										className="w-28 bg-background border-1 border-blue-500/50 focus:border-blue-500 rounded-lg px-3 py-1.5 outline-none text-xs font-black"
+									/>
+									<button
+										type="button"
+										onClick={applyBulkExpense}
+										className="rounded-lg border border-blue-600 px-3 py-1.5 text-xs font-bold text-blue-600 transition-colors hover:bg-blue-600 hover:text-white"
+									>
+										تطبيق على الكل
+									</button>
+								</div>
+							</div>
+							<div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
+								{expenseRegions.map((r) => {
+									const value = formData.regionExpenses?.[r.code] ?? '';
+									const amount = Number(value);
+									return (
+										<label
+											key={r.code}
+											className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-1.5 text-sm font-black transition-colors
+												${amount > 0 ? 'border-emerald-500/60 bg-emerald-500/5' : 'border-blue-500/30 bg-background'}`}
+										>
+											<span className="truncate">{r.nameAr}</span>
+											<span className="relative shrink-0">
+												<input
+													type="text"
+													inputMode="decimal"
+													value={value}
+													placeholder="0"
+													onChange={(e) => setExpense(r.code, e.target.value)}
+													className="w-24 bg-background border-1 border-border focus:border-blue-500 rounded-lg ps-2 pe-9 py-1.5 outline-none text-xs font-black"
+												/>
+												<span className="pointer-events-none absolute end-2 top-1/2 -translate-y-1/2 text-[10px] font-bold text-muted-foreground">EGP</span>
+											</span>
+										</label>
+									);
+								})}
+							</div>
+							{errors.regionExpenses && <p className="text-xs text-red-500 font-bold">{errors.regionExpenses}</p>}
 						</div>
 
 						{/* Images Section */}
