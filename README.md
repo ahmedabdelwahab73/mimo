@@ -60,37 +60,22 @@ git clone https://github.com/ahmedabdelwahab73/mimo.git
 cd mimo
 ```
 
-### 2. Frontend Setup
-
-Open a terminal and navigate to the frontend folder.
+### 2. Install & run (one command)
 
 ```bash
-cd front
-npm install
-# or yarn install / pnpm i
-
-# Run the development server
-npm run dev
+npm run install:all   # once: installs back/ and front/
+npm run seed          # once: demo data in the local MongoDB (admin / admin123, local only)
+npm run dev           # starts local MongoDB + backend (:5000) + frontend together
 ```
 
-Your frontend will be running at [http://localhost:3000](http://localhost:3000).
+Both `back/.env` and `front/.env` must exist (MongoDB URI, JWT secrets, Cloudinary, `NEXT_PUBLIC_API_URL`).
+Pushing to `main` deploys both apps to Vercel automatically.
 
-### 3. Backend Setup
+## 📚 Project docs
 
-Open a new terminal window and navigate to the backend folder.
-
-```bash
-cd back
-npm install
-# or yarn install / pnpm i
-
-# Make sure you have your .env file configured with MongoDB URI and JWT secrets before starting.
-
-# Run the backend server
-npm run dev
-```
-
-Your backend API will typically run on `http://localhost:5000` (depending on your `.env` configuration).
+*   [docs/STATUS.md](docs/STATUS.md): where the project stands and what's next.
+*   [docs/CHANGELOG.md](docs/CHANGELOG.md): detailed history of changes.
+*   [docs/TECHNICAL.md](docs/TECHNICAL.md): how governorates, expenses, image optimization, slider ordering and dashboard stats work (files + API).
 
 ---
 
