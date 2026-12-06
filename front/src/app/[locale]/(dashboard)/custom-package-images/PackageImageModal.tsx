@@ -1,9 +1,15 @@
-import React, { useRef } from 'react'
-import { X, Upload, ImageIcon, ImagePlus, Save } from 'lucide-react'
+import React, { useEffect, useRef } from 'react'
+import { X, ImageIcon, ImagePlus, Save, GripVertical } from 'lucide-react'
 import StatusToggle from '../componanets/StatusToggle';
-import { compressImage } from '@/utils/imageUtils';
 import ProgressBar from '../componanets/ProgressBar';
 import { useState } from 'react';
+
+/** One image of the group, in display order: a saved URL or a newly picked file. */
+export interface GalleryItem {
+	key: string;
+	url?: string;
+	file?: File;
+}
 
 interface CustomPackageGroup {
 	_id?: string;
@@ -12,8 +18,7 @@ interface CustomPackageGroup {
 }
 
 interface FormDataState {
-	existingImages: string[];
-	images: File[];
+	items: GalleryItem[];
 	active: boolean;
 }
 
@@ -64,28 +69,60 @@ const CustomPackageImageModal = ({ setModalOpen, editingGroup, formData, setForm
 
 	const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
 		if (e.target.files && e.target.files.length > 0) {
-			const fileArray = Array.from(e.target.files);
-			setFormData({ ...formData, images: [...formData.images, ...fileArray] });
+			const added = Array.from(e.target.files).map((file, i) => ({ key: `new-${Date.now()}-${i}-${file.name}`, file }));
+			e.target.value = '';
+			setFormData({ ...formData, items: [...formData.items, ...added] });
 		}
 	}
 
-	const removeNewSelectedImage = (indexToRemove: number, e: React.MouseEvent) => {
+	const removeItem = (key: string, e: React.MouseEvent) => {
 		e.stopPropagation();
-		const updatedImages = formData.images.filter((_, index) => index !== indexToRemove);
-		setFormData({ ...formData, images: updatedImages });
+		setFormData({ ...formData, items: formData.items.filter((i) => i.key !== key) });
 	};
 
-	const removeExistingImage = (urlToRemove: string, e: React.MouseEvent) => {
-		e.stopPropagation();
-		const updatedImages = formData.existingImages.filter((url) => url !== urlToRemove);
-		setFormData({ ...formData, existingImages: updatedImages });
-	};
+	// Previews for new files (object URLs revoked when the list changes / the modal closes)
+	const [previews, setPreviews] = useState<Record<string, string>>({});
+	useEffect(() => {
+		const created: Record<string, string> = {};
+		formData.items.forEach((i) => { if (i.file) created[i.key] = URL.createObjectURL(i.file); });
+		setPreviews(created);
+		return () => Object.values(created).forEach((u) => URL.revokeObjectURL(u));
+	}, [formData.items]);
 
-	const getFilePreview = (file: File) => {
-		try { return URL.createObjectURL(file); } catch (e) { return null; }
-	};
+	const srcOf = (item: GalleryItem) => item.file
+		? previews[item.key]
+		: item.url!.startsWith('/uploads') ? `${apiUrl}${item.url}` : item.url;
 
-	const getTotalImagesCount = () => formData.existingImages.length + formData.images.length;
+	// Drag & drop: drop an image on another → the two swap places (numbers = display order on the site)
+	const [dragKey, setDragKey] = useState<string | null>(null);
+	const [overKey, setOverKey] = useState<string | null>(null);
+	const onDragStart = (e: React.DragEvent, key: string) => {
+		setDragKey(key);
+		e.dataTransfer.effectAllowed = 'move';
+		e.dataTransfer.setData('text/plain', key);
+	};
+	const onDragOver = (e: React.DragEvent, key: string) => {
+		if (!dragKey) return;
+		e.preventDefault();
+		e.dataTransfer.dropEffect = 'move';
+		const target = key === dragKey ? null : key;
+		if (target !== overKey) setOverKey(target);
+	};
+	const onDrop = (e: React.DragEvent, key: string) => {
+		if (!dragKey) return;
+		e.preventDefault();
+		const from = formData.items.findIndex((i) => i.key === dragKey);
+		const to = formData.items.findIndex((i) => i.key === key);
+		setDragKey(null);
+		setOverKey(null);
+		if (from < 0 || to < 0 || from === to) return;
+		const next = [...formData.items];
+		[next[from], next[to]] = [next[to], next[from]];
+		setFormData({ ...formData, items: next });
+	};
+	const onDragEnd = () => { setDragKey(null); setOverKey(null); };
+
+	const getTotalImagesCount = () => formData.items.length;
 
 	return (
 		<div
@@ -123,44 +160,54 @@ const CustomPackageImageModal = ({ setModalOpen, editingGroup, formData, setForm
 								الإجمالي: {getTotalImagesCount()} صورة
 							</div>
 						</div>
+						{formData.items.length > 1 && (
+							<p className="text-xs text-muted-foreground font-bold flex items-center gap-1.5">
+								<GripVertical size={14} /> اسحب صورة وأفلتها على صورة تانية لتبديل مكانهم. الرقم على كل صورة هو ترتيب ظهورها في الموقع.
+							</p>
+						)}
 
 						<div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3">
 
-							{/* Existing Images (When Editing) */}
-							{formData.existingImages.map((url, idx) => (
-								<div key={`exist-${idx}`} className="relative aspect-square rounded-xl overflow-hidden shadow-sm border border-border bg-black/5 group">
-									<img
-										src={url.startsWith('/uploads') ? `${apiUrl}${url}` : url}
-										alt={`Existing ${idx}`}
-										className="w-full h-full object-cover"
-									/>
+							{formData.items.map((item, idx) => (
+								<div
+									key={item.key}
+									draggable={formData.items.length > 1 && !isSubmitting}
+									onDragStart={(e) => onDragStart(e, item.key)}
+									onDragOver={(e) => onDragOver(e, item.key)}
+									onDrop={(e) => onDrop(e, item.key)}
+									onDragEnd={onDragEnd}
+									title={formData.items.length > 1 ? 'اسحب الصورة وأفلتها على صورة تانية لتبديل مكانهم' : undefined}
+									className={`relative aspect-square rounded-xl overflow-hidden shadow-sm bg-black/5 group select-none transition-all
+										${formData.items.length > 1 ? 'cursor-grab active:cursor-grabbing' : ''}
+										${item.file ? 'border-2 border-primary/40' : 'border border-border'}
+										${dragKey === item.key ? 'opacity-40' : ''}
+										${overKey === item.key ? 'outline-2 outline-dashed outline-primary outline-offset-2 scale-[1.03]' : ''}`}
+								>
+									{srcOf(item) && (
+										<img
+											src={srcOf(item)}
+											alt={`${idx + 1}`}
+											draggable={false}
+											className="w-full h-full object-cover pointer-events-none"
+										/>
+									)}
+									{/* display order on the site */}
+									<span className="absolute bottom-1 right-1 min-w-6 h-6 px-1.5 rounded-full bg-black/70 text-white text-[11px] font-black flex items-center justify-center">
+										{idx + 1}
+									</span>
+									{item.file && (
+										<div className="absolute top-0 right-0 bg-primary text-white text-[9px] font-bold px-1.5 py-0.5 rounded-bl-lg">
+											جديد
+										</div>
+									)}
+									{formData.items.length > 1 && (
+										<GripVertical size={16} className="absolute bottom-1.5 left-1.5 text-white drop-shadow opacity-0 group-hover:opacity-100 transition-opacity" />
+									)}
 									<button
 										type="button"
-										onClick={(e) => removeExistingImage(url, e)}
-										className="absolute top-1 left-1 p-1.5 bg-black/60 text-white rounded-lg opacity-0 group-hover:opacity-100 transition-opacity hover:bg-rose-500"
-										title="حذف هذه الصورة من المجموعة"
-									>
-										<X size={14} />
-									</button>
-								</div>
-							))}
-
-							{/* Newly Selected Preview Images */}
-							{formData.images.map((file, idx) => (
-								<div key={`new-${idx}`} className="relative aspect-square rounded-xl overflow-hidden shadow-sm border-2 border-primary/40 bg-black/5 group">
-									<img
-										src={getFilePreview(file) as string}
-										alt={`New Preview ${idx}`}
-										className="w-full h-full object-cover"
-									/>
-									<div className="absolute top-0 right-0 bg-primary text-white text-[9px] font-bold px-1.5 py-0.5 rounded-bl-lg">
-										جديد
-									</div>
-									<button
-										type="button"
-										onClick={(e) => removeNewSelectedImage(idx, e)}
+										onClick={(e) => removeItem(item.key, e)}
 										className="cursor-pointer absolute top-1 left-1 p-1.5 bg-black/60 text-white rounded-lg opacity-0 group-hover:opacity-100 transition-opacity hover:bg-rose-500"
-										title="إلغاء الإضافة"
+										title={item.file ? 'إلغاء الإضافة' : 'حذف هذه الصورة من المجموعة'}
 									>
 										<X size={14} />
 									</button>

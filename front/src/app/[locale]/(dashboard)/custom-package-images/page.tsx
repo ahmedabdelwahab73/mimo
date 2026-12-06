@@ -1,7 +1,7 @@
 "use client"
 import React, { useState, useEffect } from 'react'
 import { Plus, Edit2, Trash2, Loader2, Image as ImageIconMultiple } from 'lucide-react'
-import CustomPackageImageModal from './PackageImageModal';
+import CustomPackageImageModal, { GalleryItem } from './PackageImageModal';
 import FeedbackModal from '../componanets/FeedbackModal';
 import DashboardHeading from '../componanets/DashboardHeading';
 import { apiFetch } from '@/app/[locale]/lib/api'
@@ -22,9 +22,9 @@ const CustomPackageImageManagement = () => {
 	const [editingGroup, setEditingGroup] = useState<CustomPackageGroup | null>(null)
 	const [deletingId, setDeletingId] = useState<string | null>(null)
 
-	const [formData, setFormData] = useState<{ existingImages: string[], images: File[], active: boolean }>({
-		existingImages: [],
-		images: [],
+	// items = the group's images in display order: saved URLs and newly picked files mixed
+	const [formData, setFormData] = useState<{ items: GalleryItem[], active: boolean }>({
+		items: [],
 		active: true
 	})
 
@@ -121,15 +121,13 @@ const CustomPackageImageManagement = () => {
 		if (group) {
 			setEditingGroup(group)
 			setFormData({
-				existingImages: group.images || [],
-				images: [], // new files to append
+				items: (group.images || []).map((url) => ({ key: url, url })),
 				active: group.active !== undefined ? group.active : true
 			})
 		} else {
 			setEditingGroup(null)
 			setFormData({
-				existingImages: [],
-				images: [],
+				items: [],
 				active: true
 			})
 		}
@@ -145,26 +143,27 @@ const CustomPackageImageManagement = () => {
 			const bodyData = new FormData();
 			bodyData.append('active', formData.active.toString());
 
+			if (formData.items.length === 0) {
+				throw new Error(editingGroup
+					? 'لا يمكن أن تكون المجموعة فارغة من الصور. احذف المجموعة بدلاً من ذلك.'
+					: 'يجب اختيار صورة واحدة على الأقل');
+			}
+
+			// Display order: kept URLs stay as they are, new files become "new:<k>" in upload order
+			let k = 0;
+			const order: string[] = [];
+			for (const item of formData.items) {
+				if (item.file) {
+					bodyData.append('images', item.file);
+					order.push(`new:${k++}`);
+				} else if (item.url) {
+					order.push(item.url);
+				}
+			}
 			if (editingGroup) {
-				// During edit, send stringified array of kept original images 
-				bodyData.append('existingImages', JSON.stringify(formData.existingImages));
-			}
-
-			// Append all new File selections to Form data 'images'
-			if (formData.images && formData.images.length > 0) {
-				for (let i = 0; i < formData.images.length; i++) {
-					bodyData.append('images', formData.images[i]);
-				}
-			} else {
-				// For new additions, we MUST have files. For edits, we can just retain `existingImages`
-				if (!editingGroup && formData.existingImages.length === 0) {
-					throw new Error('يجب اختيار صورة واحدة على الأقل');
-				}
-			}
-
-			// Optional: Throw error if they try saving an empty group
-			if (editingGroup && formData.images.length === 0 && formData.existingImages.length === 0) {
-				throw new Error('لا يمكن أن تكون المجموعة فارغة من الصور. احذف المجموعة بدلاً من ذلك.');
+				// kept original images (the rest are deleted) + the full order
+				bodyData.append('existingImages', JSON.stringify(formData.items.filter((i) => i.url).map((i) => i.url)));
+				bodyData.append('order', JSON.stringify(order));
 			}
 
 			const res = await apiFetch(endpoint, {

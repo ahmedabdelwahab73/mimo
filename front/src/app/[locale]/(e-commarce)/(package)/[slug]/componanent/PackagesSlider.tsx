@@ -87,6 +87,7 @@ const PackagesSlider = ({
 					modules={[Autoplay, Navigation]}
 					spaceBetween={24}
 					slidesPerView={1}
+					threshold={8}
 					dir={isAr ? 'rtl' : 'ltr'}
 					navigation={{
 						nextEl: '.packages-next',
@@ -121,7 +122,8 @@ const PackagesSlider = ({
 						<SwiperSlide key={item.id} className="h-auto! py-0 rounded-[2rem]">
 							<Link
 								href={`/${locale}/${item.title.toLowerCase().trim().replace(/\s+/g, "-")}-${item.id}`}
-								className="group block bg-card/30 backdrop-blur-xl rounded-[2rem] 
+								draggable={false}
+								className="group block select-none bg-card/30 backdrop-blur-xl rounded-[2rem] 
 							border border-border overflow-hidden 
 							hover:border-[#b0a090] hover:shadow-2xl transition-all duration-500 h-full flex flex-col"
 							>
@@ -130,6 +132,7 @@ const PackagesSlider = ({
 										src={item.image}
 										alt={item.title}
 										fill
+										draggable={false}
 										quality={80}
 										sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
 										className="object-cover transition-transform duration-700 group-hover:scale-110"

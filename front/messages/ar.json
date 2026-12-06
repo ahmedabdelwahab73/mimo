@@ -4,6 +4,7 @@
     "description": "صمم باقة التصوير الخاصة بك بالكامل، اختر عدد الكاميرات، المصورين، ونوع التصوير الذي يناسب ميزانيتك.",
     "buttonText": "ابدأ تصميم باقتك الآن !",
     "ourpackagess": "خطط التصوير",
+    "topRated": "الأعلى تقييمًا",
     "testimonials": "آراء العملاء",
     "viewmore": "عرض المزيد",
     "ViewDetails": "تفاصيل",
@@ -13,6 +14,10 @@
     "ChooseServices":
      "اختر التفاصيل التي تناسب احتياجاتك لإنشاء باكدج مثالية مخصصة لك بالكامل.",
     "TotalPrice": "المبلغ الإجمالي",
+    "SubtotalNoTransport": "الإجمالي بدون التنقلات",
+    "Transport": "التنقلات",
+    "TotalWithTransport": "الإجمالي بالتنقلات",
+    "ShootingGovernorate": "محافظة التصوير",
     "Nooptionsselectedyet": "لم يتم تحديد أي تفاصيل بعد",
     "packageDetails": "تفاصيل الباكدج",
     "FollowBooking":"تابع للحجز",

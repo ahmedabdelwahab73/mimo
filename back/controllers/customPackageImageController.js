@@ -4,6 +4,33 @@ const { destroyCloudinaryImage } = require('../middleware/cloudinaryUpload');
 const path = require('path');
 const fs = require('fs');
 
+/**
+ * Display order from the modal: `order` is a JSON array whose items are either a kept image URL
+ * or "new:<k>" (the k-th uploaded file). Anything invalid falls back to kept images then new ones.
+ */
+const applyOrder = (orderRaw, keptImages, newPaths) => {
+	const fallback = [...keptImages, ...newPaths];
+	if (orderRaw === undefined) return fallback;
+	try {
+		const order = JSON.parse(orderRaw);
+		if (!Array.isArray(order)) return fallback;
+		const kept = new Set(keptImages);
+		const used = new Set();
+		const result = [];
+		for (const token of order) {
+			if (typeof token !== 'string') return fallback;
+			const m = token.match(/^new:(\d+)$/);
+			const url = m ? newPaths[Number(m[1])] : (kept.has(token) ? token : undefined);
+			if (!url || used.has(url)) return fallback;
+			used.add(url);
+			result.push(url);
+		}
+		return result.length === fallback.length ? result : fallback;
+	} catch {
+		return fallback;
+	}
+};
+
 // POST /api/dashboard/custom-package-images
 exports.addImage = async (req, res) => {
 	try {
@@ -24,6 +51,7 @@ exports.addImage = async (req, res) => {
 			await CustomPackageImage.updateMany({}, { active: false });
 		}
 
+		// files arrive in the order chosen in the modal (= display order)
 		const imagePaths = req.files.map(file => file.path);
 
 		const newGroup = new CustomPackageImage({
@@ -82,7 +110,7 @@ exports.editImage = async (req, res) => {
 				// Set the new base images array
 				// If new files were uploaded, they were captured in req.newUploadedPaths
 				const newPaths = req.newUploadedPaths || [];
-				group.images = [...keptImages, ...newPaths];
+				group.images = applyOrder(req.body.order, keptImages, newPaths);
 
 			} catch (parseErr) {
 				console.error("Error parsing existingImages", parseErr);

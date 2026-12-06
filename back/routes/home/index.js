@@ -9,5 +9,7 @@ const router = express.Router();
 router.use('/sliders', require('./sliderRoutes'));
 // Packages — show active packages for home page
 router.use('/packages', require('./packageRoutes'));
+// Top Rated — image section above the testimonials
+router.use('/top-rated', require('./topRatedRoutes'));
 
 module.exports = router;

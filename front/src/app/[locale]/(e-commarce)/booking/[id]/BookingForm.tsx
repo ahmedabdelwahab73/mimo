@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import { useForm } from "react-hook-form";
 import { useRegion } from "@/context/RegionContext";
+import { regionName } from "@/utils/regions";
 import {
 	User,
 	Calendar,
@@ -80,7 +81,7 @@ const BookingForm: React.FC<BookingFormProps> = ({ packageId: initialPackageId }
 			if (initialPackageId === 'custom-package') {
 				try {
 					const base_url = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
-					const res = await fetch(`${base_url}/api/custom-packages`, {
+					const res = await fetch(`${base_url}/api/custom-packages?region=${encodeURIComponent(region)}`, {
 						headers: {
 							'lang': locale,
 						}
@@ -114,6 +115,7 @@ const BookingForm: React.FC<BookingFormProps> = ({ packageId: initialPackageId }
 		}
 
 		let packageSection = `5- اسم الباكدج: ${packageName}`;
+		const regionAr = regionName(region, 'ar') || region;
 
 		if (packageLocal && packageLocal.length > 0 && initialPackageId === 'custom-package') {
 			let customTotal = 0;
@@ -127,7 +129,9 @@ const BookingForm: React.FC<BookingFormProps> = ({ packageId: initialPackageId }
 				return `\u200F-\u00A0${optionName}: ${option?.price} ${currency}`;
 			}).join('\n');
 
-			packageSection = `5- اسم الباكدج: الباكدج المخصصه\n${packageLines}\n\u200F-\u00A0الإجمالي: ${customTotal} ج.م`;
+			packageSection = customTransport > 0
+				? `5- اسم الباكدج: الباكدج المخصصه\n${packageLines}\n\u200F-\u00A0الإجمالي بدون التنقلات: ${customTotal} ج.م\n\u200F-\u00A0التنقلات (${regionAr}): ${customTransport} ج.م\n\u200F-\u00A0الإجمالي بالتنقلات: ${customTotal + customTransport} ج.م`
+				: `5- اسم الباكدج: الباكدج المخصصه\n${packageLines}\n\u200F-\u00A0الإجمالي: ${customTotal} ج.م`;
 		}
 
 		// Hardcoded Arabic message regardless of the site locale, as requested
@@ -144,6 +148,14 @@ ${packageSection}
 		const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${encodedMessage}`;
 		window.open(whatsappUrl, "_blank");
 	};
+	// Transport for the custom package: the highest value among the sections the visitor picked from
+	const customTransport = React.useMemo(() => {
+		if (!packageLocal || packageLocal.length === 0) return 0;
+		const chosen = new Set(packageLocal.map((p: any) => String(p[0]).split('-')[0]));
+		return customPackages.reduce((max: number, s: any) => (chosen.has(s._id) ? Math.max(max, Number(s.transport) || 0) : max), 0);
+	}, [packageLocal, customPackages]);
+	const customSubtotal = packageLocal ? packageLocal.reduce((acc: number, curr: any) => acc + (curr[1]?.price || 0), 0) : 0;
+
 	const StorePackageIdsStr = typeof window !== 'undefined' ? localStorage.getItem('selectedOptionIds') : null;
 	useEffect(() => {
 		if (StorePackageIdsStr && customPackages.length > 0) {
@@ -304,12 +316,26 @@ ${packageSection}
 													</div>
 												);
 											})}
+											{customTransport > 0 && (
+												<>
+													<div className="flex justify-between items-center px-3 pt-1 text-sm">
+														<span className="font-bold text-foreground/70">{t('HomePage.SubtotalNoTransport')}</span>
+														<span className="font-bold whitespace-nowrap ms-4">{customSubtotal} EGP</span>
+													</div>
+													<div className="flex justify-between items-center px-3 text-sm">
+														<span className="font-bold text-foreground/70">
+															{t('HomePage.Transport')} <span className="text-xs font-medium text-foreground/50">({regionName(region, locale)})</span>
+														</span>
+														<span className="font-bold whitespace-nowrap ms-4">+ {customTransport} EGP</span>
+													</div>
+												</>
+											)}
 											<div className="flex justify-between items-center p-3 bg-[#03635a]/10 rounded-xl border border-[#03635a]/20 mt-2">
 												<span className="font-bold text-foreground">
-													{t('HomePage.TotalPrice')}
+													{customTransport > 0 ? t('HomePage.TotalWithTransport') : t('HomePage.TotalPrice')}
 												</span>
 												<span className="font-black text-[#03635a] whitespace-nowrap ms-4">
-													{packageLocal.reduce((acc: number, curr: any) => acc + (curr[1]?.price || 0), 0)} EGP
+													{customSubtotal + customTransport} EGP
 												</span>
 											</div>
 										</div>

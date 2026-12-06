@@ -10,6 +10,7 @@ import {
 	LogOut,
 	ChevronLeft,
 	Home,
+	Star,
 	X
 } from 'lucide-react'
 import Image from 'next/image'
@@ -73,6 +74,11 @@ const DashAside = () => {
 			label: 'السلايدر',
 			icon: <ImageIcon size={20} />,
 			href: '/slider'
+		},
+		{
+			label: 'الأعلى تقييمًا',
+			icon: <Star size={20} />,
+			href: '/dash-top-rated'
 		},
 		{
 			label: 'الباقات',

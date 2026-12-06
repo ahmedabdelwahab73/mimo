@@ -1,20 +1,82 @@
 "use client"
-import React, { useState } from 'react'
-import { X, Plus, Trash2, CheckCircle2, Save } from 'lucide-react'
+import React, { useEffect, useRef, useState } from 'react'
+import { X, Plus, Trash2, Save, Wallet, ImagePlus } from 'lucide-react'
 import StatusToggle from '../componanets/StatusToggle';
+import { REGIONS } from '@/utils/regions';
 
 interface Option {
 	pointAr: string;
 	pointEn: string;
 	price: number | '';
+	/** saved URLs (string) + newly picked files (File, uploaded on save) */
+	images?: (string | File)[];
 }
 
 interface CustomPackageFormData {
 	sectionNameAr: string;
 	sectionNameEn: string;
 	options: Option[];
+	regionExpenses: Record<string, number | string>;
 	sort: number | '';
 	active: boolean;
+}
+
+const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+
+/** Thumbnails of one option's images + a "+" tile to add more (several allowed). */
+const OptionImages = ({ images, onChange }: { images: (string | File)[], onChange: (next: (string | File)[]) => void }) => {
+	const inputRef = useRef<HTMLInputElement>(null)
+	const [urls, setUrls] = useState<string[]>([])
+
+	useEffect(() => {
+		const created: string[] = []
+		setUrls(images.map((img) => {
+			if (typeof img === 'string') return img
+			const u = URL.createObjectURL(img)
+			created.push(u)
+			return u
+		}))
+		return () => created.forEach((u) => URL.revokeObjectURL(u))
+	}, [images])
+
+	return (
+		<div className="flex flex-wrap items-center gap-1.5">
+			{urls.map((src, i) => (
+				<div key={src} className="relative w-10 h-10 rounded-lg overflow-hidden border border-border group/img">
+					<img src={src} alt="" className="w-full h-full object-cover" />
+					<button
+						type="button"
+						onClick={() => onChange(images.filter((_, j) => j !== i))}
+						aria-label="إزالة الصورة"
+						className="cursor-pointer absolute inset-0 bg-black/55 text-white flex items-center justify-center opacity-0 group-hover/img:opacity-100 transition-opacity"
+					>
+						<X size={14} />
+					</button>
+				</div>
+			))}
+			<button
+				type="button"
+				onClick={() => inputRef.current?.click()}
+				title="إضافة صورة (اختياري)"
+				aria-label="إضافة صورة"
+				className="cursor-pointer w-10 h-10 rounded-lg border-2 border-dashed border-blue-500/40 text-blue-600 hover:border-blue-500 hover:bg-blue-500/5 flex items-center justify-center transition-colors"
+			>
+				<ImagePlus size={16} />
+			</button>
+			<input
+				ref={inputRef}
+				type="file"
+				accept={IMAGE_TYPES.join(',')}
+				multiple
+				className="hidden"
+				onChange={(e) => {
+					const picked = Array.from(e.target.files || []).filter((f) => IMAGE_TYPES.includes(f.type))
+					e.target.value = ''
+					if (picked.length) onChange([...images, ...picked])
+				}}
+			/>
+		</div>
+	)
 }
 
 interface CustomPackageModalProps {
@@ -52,6 +114,13 @@ const CustomPackageModal = ({ setModalOpen, editingPackage, formData, setFormDat
 			if (opt.price === '') newErrors[`price_${i}`] = 'مطلوب';
 		}
 
+		const badExpense = Object.values(formData.regionExpenses || {}).some((v) => {
+			if (v === '' || v === undefined || v === null) return false
+			const n = Number(v)
+			return !Number.isFinite(n) || n < 0
+		})
+		if (badExpense) newErrors.regionExpenses = 'مصروفات التنقلات يجب أن تكون أرقامًا موجبة';
+
 		if (Object.keys(newErrors).length > 0) {
 			setErrors(newErrors);
 			return;
@@ -75,7 +144,7 @@ const CustomPackageModal = ({ setModalOpen, editingPackage, formData, setFormDat
 	const handleAddOption = () => {
 		setFormData(prev => ({
 			...prev,
-			options: [...prev.options, { pointAr: '', pointEn: '', price: 0 }]
+			options: [...prev.options, { pointAr: '', pointEn: '', price: 0, images: [] }]
 		}))
 	}
 
@@ -85,6 +154,25 @@ const CustomPackageModal = ({ setModalOpen, editingPackage, formData, setFormDat
 			newOptions.splice(index, 1)
 			return { ...prev, options: newOptions }
 		})
+	}
+
+	const handleOptionImages = (index: number, images: (string | File)[]) => {
+		setFormData(prev => {
+			const newOptions = [...prev.options]
+			newOptions[index] = { ...newOptions[index], images }
+			return { ...prev, options: newOptions }
+		})
+	}
+
+	// Transport per governorate (optional): empty / 0 = none
+	const [bulkExpense, setBulkExpense] = useState('')
+	const setExpense = (code: string, value: string) => {
+		if (errors.regionExpenses) setErrors((prev) => ({ ...prev, regionExpenses: '' }))
+		setFormData((prev) => ({ ...prev, regionExpenses: { ...(prev.regionExpenses || {}), [code]: value } }))
+	}
+	const applyBulkExpense = () => {
+		if (errors.regionExpenses) setErrors((prev) => ({ ...prev, regionExpenses: '' }))
+		setFormData((prev) => ({ ...prev, regionExpenses: Object.fromEntries(REGIONS.map((r) => [r.code, bulkExpense])) }))
 	}
 
 	const handleOptionChange = (index: number, field: keyof Option, value: string | number) => {
@@ -206,7 +294,7 @@ const CustomPackageModal = ({ setModalOpen, editingPackage, formData, setFormDat
 								) : (
 									formData.options.map((option, index) => (
 										<div key={index} className="flex flex-col md:flex-row gap-3 bg-muted/10 p-4 rounded-2xl border border-border items-start md:items-center relative group">
-											<div className="flex-1 grid grid-cols-1 md:grid-cols-3 gap-3 w-full">
+											<div className="flex-1 grid grid-cols-1 md:grid-cols-[1fr_1fr_auto_8.5rem] gap-3 w-full items-start">
 												<div>
 													<input
 														type="text"
@@ -234,6 +322,11 @@ const CustomPackageModal = ({ setModalOpen, editingPackage, formData, setFormDat
 													/>
 													{errors[`pointEn_${index}`] && <p className="text-[10px] text-red-500 font-bold mt-1">{errors[`pointEn_${index}`]}</p>}
 												</div>
+												{/* Optional images (several allowed), between the name and the price */}
+												<OptionImages
+													images={option.images || []}
+													onChange={(next) => handleOptionImages(index, next)}
+												/>
 												<div>
 													<div className="relative">
 														<input
@@ -264,6 +357,64 @@ const CustomPackageModal = ({ setModalOpen, editingPackage, formData, setFormDat
 									))
 								)}
 							</div>
+						</div>
+
+						{/* Transport per governorate */}
+						<div className="mt-8 pt-6 border-t border-border space-y-4">
+							<div className="flex items-start justify-between gap-4 flex-wrap">
+								<div>
+									<h4 className="font-bold text-lg flex items-center gap-2">
+										<Wallet size={18} /> مصروفات التنقلات حسب المحافظة <span className="text-xs font-bold opacity-60">(اختياري)</span>
+									</h4>
+									<p className="text-xs text-muted-foreground font-bold mt-1">
+										الزائر بيختار محافظته، وبتظهر له "التنقلات" قبل الإجمالي وتتضاف على الباقة كلها. لو اختار من أكتر من قسم بيتحسب أعلى رقم. فاضي أو 0 = بدون تنقلات.
+									</p>
+								</div>
+								<div className="flex items-center gap-2">
+									<input
+										type="text"
+										inputMode="decimal"
+										value={bulkExpense}
+										onChange={(e) => setBulkExpense(e.target.value)}
+										placeholder="قيمة للكل"
+										className="w-28 bg-background border-1 border-blue-500/50 focus:border-blue-500 rounded-lg px-3 py-1.5 outline-none text-xs font-black"
+									/>
+									<button
+										type="button"
+										onClick={applyBulkExpense}
+										className="cursor-pointer rounded-lg border border-blue-600 px-3 py-1.5 text-xs font-bold text-blue-600 transition-colors hover:bg-blue-600 hover:text-white"
+									>
+										تطبيق على الكل
+									</button>
+								</div>
+							</div>
+							<div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
+								{REGIONS.map((r) => {
+									const value = formData.regionExpenses?.[r.code] ?? '';
+									const amount = Number(value);
+									return (
+										<label
+											key={r.code}
+											className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-1.5 text-sm font-black transition-colors
+												${amount > 0 ? 'border-emerald-500/60 bg-emerald-500/5' : 'border-blue-500/30 bg-background'}`}
+										>
+											<span className="truncate">{r.nameAr}</span>
+											<span className="relative shrink-0">
+												<input
+													type="text"
+													inputMode="decimal"
+													value={value}
+													placeholder="0"
+													onChange={(e) => setExpense(r.code, e.target.value)}
+													className="w-24 bg-background border-1 border-border focus:border-blue-500 rounded-lg ps-2 pe-9 py-1.5 outline-none text-xs font-black"
+												/>
+												<span className="pointer-events-none absolute end-2 top-1/2 -translate-y-1/2 text-[10px] font-bold text-muted-foreground">EGP</span>
+											</span>
+										</label>
+									);
+								})}
+							</div>
+							{errors.regionExpenses && <p className="text-xs text-red-500 font-bold">{errors.regionExpenses}</p>}
 						</div>
 					</form>
 				</div>

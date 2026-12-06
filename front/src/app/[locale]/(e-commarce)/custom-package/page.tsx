@@ -1,12 +1,14 @@
 import React from 'react'
 import CustomPackageClient from './CustomPackageClient'
 import { getLocale } from 'next-intl/server'
+import { getVisitorRegion } from '@/utils/visitorRegion'
 
 interface Option {
 	_id: string;
 	pointAr: string;
 	pointEn: string;
 	price: number;
+	images?: string[];
 }
 
 interface CustomPackage {
@@ -14,6 +16,7 @@ interface CustomPackage {
 	sectionNameAr: string;
 	sectionNameEn: string;
 	options: Option[];
+	transport?: number;
 	sort: number;
 	active: boolean;
 }
@@ -21,11 +24,12 @@ interface CustomPackage {
 const CustomPackagePage = async () => {
 	const locale = await getLocale();
 	const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
+	const region = await getVisitorRegion();
 
 	let packages: CustomPackage[] = [];
 
 	try {
-		const res = await fetch(`${apiUrl}/api/custom-packages`, {
+		const res = await fetch(`${apiUrl}/api/custom-packages?region=${encodeURIComponent(region.code)}`, {
 			headers: { 'lang': locale },
 			next: { tags: ['packages'] }
 		});

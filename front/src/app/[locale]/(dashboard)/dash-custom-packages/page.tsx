@@ -4,12 +4,21 @@ import { Plus, Edit2, Trash2, Loader2, PackageOpen } from 'lucide-react'
 import CustomPackageModal from './CustomPackageModal';
 import FeedbackModal from '../componanets/FeedbackModal';
 import { apiFetch } from '@/app/[locale]/lib/api'
+import { compressImage } from '@/utils/imageUtils'
+
+// Vercel rejects request bodies over ~4.5 MB → very large files are shrunk in the browser first
+// (the server compresses every image to ≤ 750 KB anyway)
+const toUploadable = async (file: File): Promise<Blob> => {
+	if (file.size <= 4 * 1024 * 1024) return file
+	try { return await compressImage(file, 2560, 2560, 0.85) } catch { return file }
+}
 
 interface Option {
 	_id?: string;
 	pointAr: string;
 	pointEn: string;
 	price: number;
+	images?: (string | File)[];
 }
 
 interface CustomPackage {
@@ -17,6 +26,7 @@ interface CustomPackage {
 	sectionNameAr: string;
 	sectionNameEn: string;
 	options: Option[];
+	regionExpenses?: Record<string, number>;
 	sort: number;
 	active: boolean;
 	createdAt?: string;
@@ -33,6 +43,7 @@ const CustomPackages = () => {
 		sectionNameAr: '',
 		sectionNameEn: '',
 		options: [] as Option[],
+		regionExpenses: {} as Record<string, number | string>,
 		sort: '' as number | '',
 		active: true
 	})
@@ -40,7 +51,7 @@ const CustomPackages = () => {
 	const fetchPackages = async () => {
 		try {
 			setLoading(true)
-			const res = await apiFetch('/custom-packages')
+			const res = await apiFetch('/custom-packages/admin')
 			if (!res.ok) throw new Error('فشلت عملية جلب البيانات')
 			const data = await res.json()
 			setPackages(data)
@@ -88,7 +99,8 @@ const CustomPackages = () => {
 			setFormData({
 				sectionNameAr: pkg.sectionNameAr || '',
 				sectionNameEn: pkg.sectionNameEn || '',
-				options: pkg.options ? [...pkg.options] : [],
+				options: pkg.options ? pkg.options.map((o) => ({ ...o, images: [...(o.images || [])] })) : [],
+				regionExpenses: { ...(pkg.regionExpenses || {}) },
 				sort: pkg.sort,
 				active: pkg.active !== undefined ? pkg.active : true
 			})
@@ -98,6 +110,7 @@ const CustomPackages = () => {
 				sectionNameAr: '',
 				sectionNameEn: '',
 				options: [],
+				regionExpenses: {},
 				sort: '',
 				active: true
 			})
@@ -111,12 +124,36 @@ const CustomPackages = () => {
 		const endpoint = editingPackage ? `/custom-packages/${editingPackage._id}` : '/custom-packages'
 
 		try {
+			// 1) upload the newly picked option images (one request each), 2) save the section with the URLs
+			const options = []
+			for (const opt of formData.options) {
+				const images: string[] = []
+				for (const img of opt.images || []) {
+					if (typeof img === 'string') { images.push(img); continue }
+					const body = new FormData()
+					body.append('image', await toUploadable(img), img.name)
+					const up = await apiFetch('/custom-packages/images', { method: 'POST', body, timeout: 60000 })
+					if (!up.ok) {
+						const errorData = await up.json().catch(() => ({}))
+						throw new Error(errorData.message || 'فشل رفع صورة')
+					}
+					images.push((await up.json()).url)
+				}
+				options.push({ ...opt, images })
+			}
+			// only real fees (> 0) are stored; empty / 0 = no transport for that governorate
+			const regionExpenses = Object.fromEntries(
+				Object.entries(formData.regionExpenses || {})
+					.map(([code, v]) => [code, Number(v)])
+					.filter(([, v]) => Number.isFinite(v as number) && (v as number) > 0)
+			)
+
 			const res = await apiFetch(endpoint, {
 				method,
 				headers: {
 					'Content-Type': 'application/json'
 				},
-				body: JSON.stringify(formData)
+				body: JSON.stringify({ ...formData, options, regionExpenses })
 			})
 
 			if (!res.ok) {
@@ -181,6 +218,11 @@ const CustomPackages = () => {
 											<span className="inline-flex items-center justify-center bg-muted/50 text-foreground px-3 py-1 rounded-full text-xs font-bold border border-border">
 												{pkg.options?.length || 0} خيارات
 											</span>
+											{Object.keys(pkg.regionExpenses || {}).length > 0 && (
+												<span className="block mt-1 text-[10px] font-bold text-emerald-600" title={Object.entries(pkg.regionExpenses || {}).map(([c, v]) => `${c}: ${v}`).join(' • ')}>
+													+ تنقلات {Object.keys(pkg.regionExpenses || {}).length} محافظة
+												</span>
+											)}
 										</td>
 										<td className="px-6 py-5 text-center text-sm font-black text-primary/80">
 											#{pkg.sort}

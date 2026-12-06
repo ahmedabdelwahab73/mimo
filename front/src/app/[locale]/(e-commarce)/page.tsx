@@ -2,6 +2,7 @@ import SwigerLanding from './componanets/SwigerLanding';
 import Packages from './componanets/Packages';
 import Testimonials from './componanets/Testimonials';
 import Partners from './componanets/Partners';
+import TopRated from './componanets/TopRated';
 import Container from '@/components/Container';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { getVisitorRegion } from '@/utils/visitorRegion';
@@ -25,9 +26,10 @@ const Mainpage = async () => {
 	let initialCustomImages: string[] = [];
 	let initialTestimonials = [];
 	let initialPartners = [];
+	let topRatedImages = [];
 
 	try {
-		const [sliderRes, packagesRes, customImgRes, testimonialsRes, partnersRes] = await Promise.all([
+		const [sliderRes, packagesRes, customImgRes, testimonialsRes, partnersRes, topRatedRes] = await Promise.all([
 			fetch(`${apiUrl}/api/home/sliders`, {
 				headers: { 'lang': locale },
 				next: { tags: ['sliders'] }
@@ -48,6 +50,10 @@ const Mainpage = async () => {
 			fetch(`${apiUrl}/api/partners`, {
 				headers: { 'lang': locale },
 				next: { tags: ['partners'] }
+			}),
+			fetch(`${apiUrl}/api/home/top-rated`, {
+				headers: { 'lang': locale },
+				next: { tags: ['top-rated'] }
 			})
 		]);
 
@@ -87,6 +93,9 @@ const Mainpage = async () => {
 		if (partnersRes.ok) {
 			initialPartners = await partnersRes.json();
 		}
+		if (topRatedRes.ok) {
+			topRatedImages = await topRatedRes.json();
+		}
 	} catch (error) {
 		console.error('Failed to fetch data on server:', error);
 	}
@@ -113,6 +122,11 @@ const Mainpage = async () => {
 					apiUrl={apiUrl}
 					initialPackages={initialPackages}
 					initialCustomImages={initialCustomImages}
+				/>
+				<TopRated
+					title={t('topRated')}
+					images={topRatedImages}
+					isAr={isAr}
 				/>
 				<Testimonials
 					title={t('testimonials')}

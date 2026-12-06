@@ -128,6 +128,46 @@ npm run dev           # يشغّل MongoDB + الباك (5000) + الفرونت
 
 ---
 
+## الباقات المخصصة: صور الخيارات والتنقلات
+
+- **الموديل** `back/models/CustomPackage.js`: `options[].images: [String]`، و`regionExpenses` (Map كود محافظة → رقم) على مستوى القسم.
+- **`back/controllers/customPackageController.js` + `back/routes/customPackageRoutes.js`:**
+  - `GET /api/custom-packages?region=<code>` (عام): بيشيل `regionExpenses` ويحط `transport` = قيمة محافظة الزائر للقسم ده، وروابط الصور مضغوطة.
+  - `GET /api/custom-packages/admin` (أدمن): كل البيانات للداش بورد.
+  - `POST /api/custom-packages/images` (أدمن): صورة واحدة → `{ url }`.
+  - `POST` / `PUT /:id`: `parseRegionExpenses` + التحقق من إن `images` روابط (لحد 20 لكل خيار). الـ PUT بقى بيعدّل الحقول المبعوتة بس، وبيمسح من Cloudinary الصور اللي اتشالت. الحذف بيمسح صور القسم كلها.
+- **الداش بورد** `dash-custom-packages/`: `CustomPackageModal.tsx` (`OptionImages` + قسم التنقلات)، و`page.tsx` بيرفع الصور الجديدة واحدة واحدة قبل حفظ القسم.
+- **الزائر** `custom-package/page.tsx` بيبعت محافظة الزائر، و`CustomPackageClient.tsx` بيعرض `RegionFilter` والصور والتنقلات = `max(transport)` للأقسام المختارة. `booking/[id]/BookingForm.tsx` بيحسبها بنفس الطريقة.
+- **النصوص:** `HomePage.SubtotalNoTransport` / `Transport` / `TotalWithTransport` / `ShootingGovernorate`.
+
+---
+
+## ترتيب صور الباقة المخصصة
+
+- **الواجهة** `(dashboard)/custom-package-images/`: الفورم بقى `items: GalleryItem[]` (رابط محفوظ أو ملف جديد) بالترتيب، والسحب بيبدّل عنصرين.
+- **الحفظ** `PUT /api/dashboard/custom-package-images/:id`: بيبعت `existingImages` (اللي اتساب) + `order` (JSON: رابط أو `new:<k>` للملف رقم k في `images`). `applyOrder` في `back/controllers/customPackageImageController.js` بيبني `group.images` بالترتيب؛ لو `order` ناقص أو غلط بيرجع للسلوك القديم (المحفوظ ثم الجديد).
+- **الإضافة:** الملفات بتتبعت بالترتيب اللي في النافذة.
+
+---
+
+## قسم "الأعلى تقييمًا"
+
+- **الموديل:** `back/models/TopRated.js` (collection `top_rated`): `image`، `sort`، `active` (1 ظاهر / 0 مخفي).
+- **عام:** `GET /api/home/top-rated` في `back/routes/home/topRatedRoutes.js`: الصور النشطة بالترتيب وبروابط مضغوطة. للقراءة بس، مفيش أي POST/PUT/DELETE عام.
+- **داش بورد** (`back/routes/dashboard/topRatedRoutes.js`، محمي):
+  - `GET /` كل الصور.
+  - `POST /` صورة واحدة (`image`) + `active`، وبتتحط في آخر الترتيب. الواجهة بترفع كذا صورة بطلب لكل صورة.
+  - `PUT /reorder` `{ ids }` زي السلايدر (متعرّف قبل `/:id`).
+  - `PUT /:id` تغيير الصورة و/أو `active`، والصورة القديمة بتتمسح من Cloudinary.
+  - `PATCH /:id/active` تبديل الحالة. `DELETE /:id` حذف + مسح الصورة من Cloudinary.
+- **الواجهة:**
+  - الداش بورد: `front/src/app/[locale]/(dashboard)/dash-top-rated/` (`page.tsx` + `TopRatedModal.tsx`)، واللينك في `DashAside.tsx`.
+  - الملفات الأكبر من 4MB بتتصغّر في المتصفح الأول (حد Vercel للطلب ~4.5MB)، والسيرفر بيضغط لـ 750KB.
+  - الرئيسية: `front/src/app/[locale]/(e-commarce)/componanets/TopRated.tsx`، بيتجاب في `(e-commarce)/page.tsx` بالتاج `top-rated`، والداش بورد بيعمل revalidate للتاج ده بعد أي تغيير.
+  - النص: `HomePage.topRated` في `messages/ar.json` و`en.json`.
+
+---
+
 ## إحصائيات الداش بورد
 
 - **`GET /api/dashboard/stats`:** في `back/routes/dashboard/statsRoutes.js`، ومحمي بتسجيل الدخول. بيرجّع:
@@ -164,3 +204,5 @@ npm run dev           # يشغّل MongoDB + الباك (5000) + الفرونت
 | POST/PUT | `/api/dashboard/packages[/:id]` | أدمن | بيقبل `regions` و`regionExpenses` (JSON) |
 | PUT | `/api/dashboard/sliders/reorder` | أدمن | حفظ ترتيب السلايدر |
 | GET | `/api/dashboard/stats` | أدمن | إحصائيات الصفحة الرئيسية للداش بورد |
+| GET | `/api/home/top-rated` | عام | صور "الأعلى تقييمًا" النشطة |
+| GET/POST/PUT/PATCH/DELETE | `/api/dashboard/top-rated[/reorder\|/:id\|/:id/active]` | أدمن | إدارة "الأعلى تقييمًا" |
