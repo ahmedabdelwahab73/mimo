@@ -1,5 +1,5 @@
 "use client"
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect } from 'react'
 import { Plus, Edit2, Trash2, Loader2, GripVertical, ImageIcon } from 'lucide-react'
 import SliderModal from './SliderModal';
 import DashboardHeading from '../componanets/DashboardHeading';
@@ -41,16 +41,14 @@ const SliderManagement = () => {
 		message: ''
 	});
 
-	// Drag & drop ordering: the row is grabbed by its image, moves live while hovering other rows,
-	// and the new order is saved on drop (reverted if the drag is cancelled or the save fails).
+	// Drag & drop ordering: grab a row by its image and drop it on another row → the two swap
+	// places (everything else stays). The target row is highlighted while hovering; the new order
+	// is saved on drop and reverted if the save fails.
 	const [dragId, setDragId] = useState<string | null>(null)
+	const [overId, setOverId] = useState<string | null>(null)
 	const [savingOrder, setSavingOrder] = useState(false)
-	const orderBeforeDrag = useRef<Slider[] | null>(null)
-	const dropped = useRef(false)
 
 	const handleDragStart = (e: React.DragEvent<HTMLDivElement>, id: string) => {
-		orderBeforeDrag.current = sliders
-		dropped.current = false
 		setDragId(id)
 		e.dataTransfer.effectAllowed = 'move'
 		e.dataTransfer.setData('text/plain', id)
@@ -61,35 +59,35 @@ const SliderManagement = () => {
 		}
 	}
 
-	const handleDragOver = (e: React.DragEvent<HTMLTableRowElement>, overId: string) => {
+	const handleDragOver = (e: React.DragEvent<HTMLTableRowElement>, id: string) => {
 		if (!dragId) return
 		e.preventDefault()
 		e.dataTransfer.dropEffect = 'move'
-		if (overId === dragId) return
-		setSliders((list) => {
-			const from = list.findIndex((s) => s._id === dragId)
-			const to = list.findIndex((s) => s._id === overId)
-			if (from < 0 || to < 0) return list
-			const next = [...list]
-			const [moved] = next.splice(from, 1)
-			next.splice(to, 0, moved)
-			return next
-		})
+		const target = id === dragId ? null : id
+		if (target !== overId) setOverId(target)
 	}
 
-	const handleDrop = async (e: React.DragEvent<HTMLTableRowElement>) => {
+	const handleDrop = async (e: React.DragEvent<HTMLTableRowElement>, targetId: string) => {
 		if (!dragId) return
 		e.preventDefault()
-		dropped.current = true
-		const before = orderBeforeDrag.current
+		const sourceId = dragId
 		setDragId(null)
-		if (!before || before.map((s) => s._id).join() === sliders.map((s) => s._id).join()) return
+		setOverId(null)
+		if (sourceId === targetId) return
+
+		const before = sliders
+		const from = before.findIndex((s) => s._id === sourceId)
+		const to = before.findIndex((s) => s._id === targetId)
+		if (from < 0 || to < 0) return
+		const next = [...before]
+		;[next[from], next[to]] = [next[to], next[from]]
+		setSliders(next)
 
 		setSavingOrder(true)
 		try {
 			const res = await apiFetch('/dashboard/sliders/reorder', {
 				method: 'PUT',
-				body: JSON.stringify({ ids: sliders.map((s) => s._id) })
+				body: JSON.stringify({ ids: next.map((s) => s._id) })
 			})
 			if (!res.ok) {
 				const errorData = await res.json().catch(() => ({}));
@@ -111,9 +109,9 @@ const SliderManagement = () => {
 	}
 
 	const handleDragEnd = () => {
-		// Dropped outside the table or cancelled with Esc → put everything back
-		if (!dropped.current && orderBeforeDrag.current) setSliders(orderBeforeDrag.current)
+		// Dropped outside the table or cancelled with Esc → nothing changes
 		setDragId(null)
+		setOverId(null)
 	}
 
 	const fetchSliders = async () => {
@@ -294,7 +292,7 @@ const SliderManagement = () => {
 				<div className="bg-card/40 backdrop-blur-xl border border-border rounded-3xl overflow-hidden shadow-xl w-full max-w-full">
 					{sliders.length > 1 && (
 						<div className="flex items-center justify-between gap-3 px-6 py-3 border-b border-border/60 text-xs font-bold text-muted-foreground">
-							<span className="flex items-center gap-1.5"><GripVertical size={14} /> اسحب الصورة لتغيير ترتيب السلايدر</span>
+							<span className="flex items-center gap-1.5"><GripVertical size={14} /> اسحب الصورة وأفلتها على صف آخر لتبديل مكانهما</span>
 							{savingOrder && <span className="flex items-center gap-1.5 text-primary"><Loader2 size={14} className="animate-spin" /> جاري حفظ الترتيب…</span>}
 						</div>
 					)}
@@ -313,10 +311,12 @@ const SliderManagement = () => {
 									<tr
 										key={slider._id}
 										onDragOver={(e) => handleDragOver(e, slider._id)}
-										onDrop={handleDrop}
+										onDrop={(e) => handleDrop(e, slider._id)}
 										className={`transition-colors group ${dragId === slider._id
-											? 'bg-primary/10 opacity-50 outline-2 outline-dashed outline-primary/40 -outline-offset-2'
-											: 'hover:bg-primary/5'}`}
+											? 'opacity-40'
+											: overId === slider._id
+												? 'bg-primary/10 outline-2 outline-dashed outline-primary -outline-offset-2'
+												: 'hover:bg-primary/5'}`}
 									>
 										<td className="px-6 py-5">
 											<div

@@ -4,7 +4,7 @@
 // wider than ~2000px, so public endpoints hand out a Cloudinary URL that is resized
 // (never upscaled, longest side ≤ 2000px), auto-compressed and converted to WebP on Cloudinary's CDN. The stored original is untouched;
 // the dashboard endpoints keep returning the original URL.
-const TRANSFORM = 'c_limit,w_2000,h_2000,q_auto,f_webp';
+const TRANSFORM = 'c_limit,w_2000,h_2000,q_auto:eco,f_webp';
 const UPLOAD_SEGMENT = /^(https?:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\/)(.*)$/;
 
 /** Returns the resized-delivery URL for a Cloudinary image; any other value is returned as is. */

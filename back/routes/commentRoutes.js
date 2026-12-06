@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const Comment = require('../models/Comment');
+const { optimizeImage } = require('../lib/imageUrl');
 const { createUploadMiddleware } = require('../middleware/cloudinaryUpload');
 const fs = require('fs');
 
@@ -12,7 +13,7 @@ const upload = createUploadMiddleware('comments');
 router.get('/', async (req, res) => {
 	try {
 		const comments = await Comment.find({ publish: 1 }).sort({ createdAt: -1 });
-		res.json(comments);
+		res.json(comments.map((c) => ({ ...c.toObject(), image: optimizeImage(c.image) })));
 	} catch (err) {
 		res.status(500).json({ message: err.message });
 	}

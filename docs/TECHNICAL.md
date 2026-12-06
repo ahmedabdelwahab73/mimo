@@ -93,13 +93,19 @@ npm run dev           # يشغّل MongoDB + الباك (5000) + الفرونت
 
 ## تخفيف الصور
 
+- **وقت الرفع (`back/middleware/cloudinaryUpload.js`):**
+  - `createUploadMiddleware` بقى بيستخدم storage مخصوص (`CompressedCloudinaryStorage`) بدل `multer-storage-cloudinary`، ونفس الـ `file.path` = رابط Cloudinary، فالـ routes متغيرتش.
+  - `compressImage(buffer)` بـ `sharp`: لو الملف ≤ `MAX_IMAGE_BYTES` (750KB) بيرجع زي ما هو؛ غير كده resize (2000 ← 1600 ← 1280 ← 1024) × جودة WebP (85 ← 45) لحد ما يبقى ≤ 750KB.
+  - `uploadBufferToCloudinary` بيضغط برضو.
+  - المسموح: `image/jpeg`، `image/png`، `image/webp`.
 - **`back/lib/imageUrl.js`:**
-  - `optimizeImage(url)` بيضيف `c_limit,w_2000,h_2000,q_auto,f_webp/` بعد `/image/upload/` في روابط Cloudinary.
+  - `optimizeImage(url)` بيضيف `c_limit,w_2000,h_2000,q_auto:eco,f_webp/` بعد `/image/upload/` في روابط Cloudinary.
   - الرابط اللي عليه تحويل أصلًا أو اللي مش من Cloudinary بيرجع زي ما هو.
 - **اتطبق على الـ endpoints العامة بس:**
   - الباقات: `/api/home/packages` و`/details`.
   - السلايدر: `/api/home/sliders`، ما عدا `?all=true`.
   - صور الباقات المخصصة: `showHome`.
+  - الشركاء `/api/partners`، اللوجو `/api/logos`، التعليقات `/api/comments`.
 - **الداش بورد** لسه بيستلم الرابط الأصلي، والصورة الأصلية على Cloudinary زي ما هي.
 - **في الفرونت:**
   - `quality={80}` بدل 100.
@@ -112,8 +118,8 @@ npm run dev           # يشغّل MongoDB + الباك (5000) + الفرونت
 
 - **الواجهة:** `front/src/app/[locale]/(dashboard)/slider/page.tsx`، والسحب معمول بـ HTML5 Drag & Drop من غير مكتبة.
   - العنصر اللي بيتسحب (`draggable`) هو الصورة بس، وصورة السحب (`setDragImage`) هي الصف كله.
-  - `dragover` على أي صف بيحرّك الصف المسحوب في الـ state على طول.
-  - `drop` بيحفظ، و`dragend` من غير `drop` بيرجّع الترتيب الأصلي.
+  - `dragover` بيعلّم الصف المستهدف (`overId`) من غير ما يغيّر الترتيب.
+  - `drop` على صف بيعمل **تبديل** بين الصفين (swap) ويحفظ؛ لو الحفظ فشل الترتيب بيرجع. الإفلات برّه الجدول أو Esc = مفيش تغيير.
 - **الـ API:** `PUT /api/dashboard/sliders/reorder` في `back/routes/dashboard/sliderRoutes.js`:
   - الـ body: `{ "ids": ["<id>", ...] }` بترتيب العرض.
   - لازم يكون فيه **كل** السلايدرات ومن غير تكرار. لو لأ، بيرجع 400 ("قائمة السلايدر تغيّرت…").
